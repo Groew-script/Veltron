@@ -3,59 +3,83 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Veltron</title>
+  <meta name="theme-color" content="#080d17">
+  <meta name="description" content="Veltron — o teu assistente pessoal sempre pronto para ajudar.">
+  <title>Veltron — Assistente pessoal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <aside class="sidebar">
-    <div class="sidebar__topo">
-      <div class="logo">V</div>
-      <div class="perfil">
-        <strong>Veltron</strong>
-        <span>Assistente pessoal</span>
-        <div class="status">● Online</div>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Navegação principal">
+      <div class="sidebar__topo">
+        <div class="logo" aria-hidden="true">V</div>
+        <div class="perfil">
+          <strong>Veltron</strong>
+          <span>Assistente pessoal</span>
+        </div>
+        <button class="icon-button sidebar__fechar" id="fecharMenu" type="button" aria-label="Fechar menu">×</button>
       </div>
-    </div>
-    <nav class="sidebar__menu">
-      <button id="botaoNova" class="menu-item active">Nova conversa</button>
-      <div class="menu-item">Conversas</div>
-      <div class="menu-item">Lembretes</div>
-      <div class="menu-item">Anotações</div>
-      <div class="menu-item">Configurações</div>
-    </nav>
-    <div class="premium-card">
-      <p><strong>Veltron Premium</strong></p>
-      <p>Desbloqueie recursos avançados.</p>
-      <button>Saiba mais</button>
-    </div>
-    <div class="sidebar__rodape">
-      <span>Tema</span>
-      <input type="checkbox" id="toggle-tema">
-    </div>
-  </aside>
+      <div class="status"><span class="status__ponto"></span> Online</div>
 
-  <main class="main-content">
-    <header class="chat-header">
-      <div class="header-info">✨ <strong>Veltron</strong><br><small>Seu assistente pessoal sempre pronto para ajudar.</small></div>
-      <div class="header-acoes">...</div>
-    </header>
-    
-    <section id="mensagens" class="chat__mensagens"></section>
-    
-    <div id="sugestoes" class="sugestoes">
-      <button class="sugestao-chip" data-texto="Explica-me o que é uma API">Explica-me o que é uma API</button>
-      <button class="sugestao-chip" data-texto="Ajuda-me a estudar JavaScript">Ajuda-me a estudar JavaScript</button>
-    </div>
-    
-    <footer class="chat__rodape">
-      <form id="formulario" class="chat__formulario">
-        <button type="button">+</button>
-        <textarea id="caixa" placeholder="Escreve para o Veltron..." rows="1"></textarea>
-        <button id="botao" type="submit">Enviar</button>
-      </form>
-      <p class="aviso-legal">Veltron pode cometer erros. Considera sempre verificar a informação importante.</p>
-    </footer>
-  </main>
+      <nav class="sidebar__menu">
+        <button id="botaoNova" class="menu-item active" type="button"><span class="menu-item__icone">▣</span> Nova conversa</button>
+        <button class="menu-item" type="button" data-acao="conversas"><span class="menu-item__icone">▤</span> Conversas</button>
+        <button class="menu-item" type="button" data-acao="lembretes"><span class="menu-item__icone">♧</span> Lembretes</button>
+        <button class="menu-item" type="button" data-acao="anotacoes"><span class="menu-item__icone">▧</span> Anotações</button>
+        <button class="menu-item" type="button" data-acao="configuracoes"><span class="menu-item__icone">⚙</span> Configurações</button>
+      </nav>
+
+      <div class="sidebar__rodape">
+        <span class="tema-label"><span aria-hidden="true">☾</span> Tema</span>
+        <label class="switch" for="toggle-tema" aria-label="Alternar tema">
+          <input type="checkbox" id="toggle-tema">
+          <span class="switch__trilho"></span>
+        </label>
+        <span class="tema-sol" aria-hidden="true">☼</span>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="chat-header">
+        <button class="icon-button menu-mobile" id="abrirMenu" type="button" aria-label="Abrir menu">☰</button>
+        <div class="header-info">
+          <div class="header-info__simbolo" aria-hidden="true">✦</div>
+          <div><strong>Veltron</strong><small>Seu assistente pessoal sempre pronto para ajudar.</small></div>
+        </div>
+        <div class="header-acoes">
+          <button class="icon-button" id="btn-tema" type="button" aria-label="Alternar tema" title="Alternar tema">◐</button>
+          <button class="icon-button" id="maisOpcoes" type="button" aria-label="Mais opções" title="Mais opções">•••</button>
+        </div>
+      </header>
+
+      <section id="mensagens" class="chat__mensagens" aria-live="polite" aria-label="Conversa"></section>
+
+      <div id="sugestoes" class="sugestoes" aria-label="Sugestões de conversa">
+        <button class="sugestao-chip" data-texto="Explica-me o que é uma API" type="button"><span>📚</span> Explica-me o que é uma API</button>
+        <button class="sugestao-chip" data-texto="Ajuda-me a estudar JavaScript" type="button"><span>💻</span> Ajuda-me a estudar JavaScript</button>
+      </div>
+
+      <footer class="chat__rodape">
+        <form id="formulario" class="chat__formulario">
+          <div class="formulario__ferramentas">
+            <button class="composer-tool" id="anexarBtn" type="button" aria-label="Anexar ficheiro" title="Anexar ficheiro">＋</button>
+            <button class="composer-tool composer-tool--brilho" id="atalhoBtn" type="button" aria-label="Sugestões" title="Sugestões">✧</button>
+          </div>
+          <textarea id="caixa" placeholder="Escreve para o Veltron..." rows="1" maxlength="2000" aria-label="Escreve a tua mensagem"></textarea>
+          <div class="formulario__acoes">
+            <button class="composer-tool microfone" id="microfoneBtn" type="button" aria-label="Ditado por voz" title="Ditado por voz">♩</button>
+            <button id="botao" class="btn-enviar" type="submit" aria-label="Enviar mensagem" title="Enviar mensagem"><span>➤</span></button>
+          </div>
+        </form>
+        <div class="composer-meta"><span id="contador">0 / 2000</span></div>
+        <p class="aviso-legal">Veltron pode cometer erros. Considera sempre verificar a informação importante.</p>
+      </footer>
+    </main>
+  </div>
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
   <script src="app.js"></script>
 </body>
 </html>
