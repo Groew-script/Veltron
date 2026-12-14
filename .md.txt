@@ -1,0 +1,98 @@
+## Primeiro: lê e confirma
+
+Antes de alterar qualquer coisa, lê estes ficheiros e confirma-me em poucas linhas que percebeste o estado actual:
+
+- `server.js`, `src/provider.js`
+- `public/index.html`, `public/style.css`, `public/app.js`
+- `test/assistente.test.js`
+- `package.json`, `.gitignore`, `.env.example`
+
+Se algum ficheiro for diferente do que descrevo abaixo, adapta-te ao que está no projecto e avisa-me.
+
+## Como está a Versão 1
+
+- `src/provider.js` exporta `perguntar(texto, opcoes)` e `ErroDoAssistente`. O parâmetro `opcoes` aceita `chave`, `modelo` e `fetch` (para os testes). Este é o **único ficheiro que fala com o Gemini**.
+- O pedido ao Gemini usa `contents: [{ role: "user", parts: [{ text }] }]`.
+- `server.js` tem a rota `POST /api/chat` que recebe `{ mensagem }`, valida (texto, não vazio, máx. 2000 letras), limita 20 pedidos por minuto por IP e chama `perguntar`. Responde `{ resposta }` ou `{ erro }`.
+- `public/app.js` envia a mensagem, mostra os balões com `textContent` e uma saudação inicial.
+
+## O que a Versão 2 deve fazer
+
+**A IA não tem memória própria.** Para ela lembrar, a página guarda a conversa e **reenvia as mensagens recentes em cada pergunta nova**. O servidor valida esse histórico e passa-o ao Gemini.
+
+### 1. Novo ficheiro `src/historico.js`
+
+Exporta `prepararHistorico(entrada)` e as constantes `MAXIMO_DE_MENSAGENS = 20`, `MAXIMO_POR_MENSAGEM = 8000`, `MAXIMO_TOTAL = 30000`.
+
+O formato de cada mensagem é `{ papel: "utilizador" | "assistente", texto: "..." }`.
+
+A função devolve `{ historico: [...] }` se estiver tudo bem, ou `{ erro: "texto" }` se não. Regras:
+
+1. `undefined` ou `null` vira `{ historico: [] }` (é normal na primeira mensagem).
+2. Se não for uma lista, devolve erro.
+3. Cada item tem de ter `papel` válido e `texto` que seja string não vazia. Caso contrário, devolve erro.
+4. Se o texto de um item passar de `MAXIMO_POR_MENSAGEM`, devolve erro.
+5. Fica só com as últimas `MAXIMO_DE_MENSAGENS` mensagens.
+6. Se o texto total passar de `MAXIMO_TOTAL`, tira as mais antigas até caber.
+7. Se depois do corte a primeira mensagem for da assistente, tira-a. A conversa tem de começar por uma mensagem do utilizador, porque o Gemini espera isso.
+
+### 2. Alterar `src/provider.js`
+
+- `perguntar(texto, opcoes)` passa a aceitar também `opcoes.historico` (lista no formato acima; por omissão, lista vazia). **Não mudes a assinatura**: os testes antigos continuam a funcionar.
+- Cria uma função `montarConteudo(historico, textoNovo)` que converte o histórico para o formato do Gemini: `utilizador` vira `role: "user"`, `assistente` vira `role: "model"`, cada um com `parts: [{ text }]`. A pergunta nova vai sempre no fim, como `role: "user"`.
+- Usa o resultado em `contents` no pedido ao Gemini.
+
+### 3. Alterar `server.js`
+
+- Importa `prepararHistorico`.
+- Sobe o limite do corpo do pedido de `10kb` para `200kb`.
+- Na rota `/api/chat`, depois de validar a mensagem, chama `prepararHistorico(req.body?.historico)`. Se vier `erro`, responde **400** com `{ erro }`.
+- Passa o histórico validado: `perguntar(mensagem.trim(), { historico })`.
+- A mensagem do erro 413 passa a ser: "A conversa é grande demais. Começa uma nova."
+
+### 4. Alterar a página (`public/`)
+
+**`index.html`:** no cabeçalho, ao lado do título, adiciona um botão `id="botaoNova"` com o texto "Nova conversa".
+
+**`style.css`:** o cabeçalho passa a ser flex (título à esquerda, botão à direita) e o botão tem um estilo discreto, com borda fina.
+
+**`app.js`:**
+
+1. Mantém uma variável `historico` (lista de `{ papel, texto }`).
+2. Guarda e carrega o histórico em `localStorage`, com a chave `"assistente:conversa"`. Envolve **todo** o acesso ao `localStorage` em `try/catch`, porque o navegador pode bloqueá-lo.
+3. Ao carregar, aceita só itens com formato válido. JSON estragado ou lista inválida vira lista vazia, **sem quebrar a página**.
+4. Ao abrir a página, mostra a saudação e depois as mensagens guardadas.
+5. Ao enviar, o corpo do pedido passa a ser `{ mensagem, historico: historico.slice(-20) }`.
+6. **Só depois de uma resposta bem-sucedida** é que a pergunta e a resposta entram juntas no `historico` e são guardadas. Se houver erro, essa troca **não** é guardada.
+7. Guarda no máximo as últimas 100 mensagens (para mostrar no ecrã), mas envia só as últimas 20.
+8. O botão "Nova conversa" pede confirmação com `confirm(...)`, limpa o histórico, apaga o armazenamento e redesenha só a saudação.
+9. O botão "Nova conversa" também fica desactivado enquanto se espera uma resposta.
+10. Continua a usar `textContent` (nunca `innerHTML`) para mostrar mensagens.
+
+### 5. Testes (os antigos têm de continuar a passar)
+
+Cria `test/historico.test.js` e acrescenta ao `test/assistente.test.js`. Usa o `node:test` que já está em uso e **não instales bibliotecas de testes**. Cobre:
+
+- `prepararHistorico`: histórico ausente, não ser lista, papel desconhecido, texto vazio ou que não é string, mensagem grande demais, conversa normal mantém a ordem, corte para as 20 mais recentes, começar sempre pelo utilizador, corte quando o texto total é demais.
+- `provider`: o histórico é enviado com os papéis certos (`user` e `model`) e a pergunta nova fica no fim; sem histórico, vai só a pergunta.
+- `servidor`: rejeita histórico inválido (400); passa o histórico ao Gemini (usa um `fetch` falso, sem chamar a internet).
+
+### 6. Documentação
+
+No `README.md`, muda o título para Versão 2, acrescenta uma secção curta "Como a memória funciona" (a ideia de reenviar a conversa, o limite de 20 mensagens, o facto de ficar guardada no navegador e não no servidor, e o aviso de que, num computador partilhado, se deve usar "Nova conversa" antes de sair), e actualiza a estrutura de pastas. Muda a versão no `package.json` para `2.0.0`.
+
+## Regras obrigatórias
+
+- **Segurança:** nunca escrevas a chave da API em nenhum ficheiro. Só o `.env` a tem, e ele continua no `.gitignore`. Não leias nem mostres o conteúdo do `.env`.
+- **Não instales bibliotecas novas.** Usa só `express` e `dotenv`.
+- Mantém o Gemini isolado no `src/provider.js`.
+- Comentários em **português simples**, a explicar a ideia, sem jargão técnico.
+- Dá-me os **ficheiros completos e prontos a usar**, não pedaços soltos.
+- Faz as alterações **por ordem** (1 a 6) e **corre `npm test` no fim de cada passo**. Se algum teste falhar, pára e explica antes de continuar.
+
+## No fim, diz-me
+
+1. A lista de ficheiros criados e alterados.
+2. O resultado do `npm test`.
+3. O que **não** conseguiste testar (por exemplo, a chamada real ao Gemini com a minha chave).
+4. Os passos para eu testar no navegador: escrever "o meu nome é William", depois "qual é o meu nome?", depois recarregar a página (F5) e confirmar que a conversa continua lá, e por fim clicar em "Nova conversa".

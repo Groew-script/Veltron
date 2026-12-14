@@ -1,0 +1,10 @@
+# Chave secreta: NUNCA enviar para o GitHub
+.env
+
+# Pasta de bibliotecas (cada pessoa instala com "npm install")
+node_modules/
+
+# Ficheiros de log e lixo do sistema
+*.log
+.DS_Store
+Thumbs.db
