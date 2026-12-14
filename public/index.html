@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#080d17">
+  <meta name="theme-color" content="#07090f">
   <meta name="description" content="Veltron — o teu assistente pessoal sempre pronto para ajudar.">
   <title>Veltron — Assistente pessoal</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -22,23 +22,38 @@
         </div>
         <button class="icon-button sidebar__fechar" id="fecharMenu" type="button" aria-label="Fechar menu">×</button>
       </div>
-      <div class="status"><span class="status__ponto"></span> Online</div>
+
+      <div class="status">
+        <span class="status__ponto"></span>
+        Online
+      </div>
 
       <nav class="sidebar__menu">
-        <button id="botaoNova" class="menu-item active" type="button"><span class="menu-item__icone">▣</span> Nova conversa</button>
-        <button class="menu-item" type="button" data-acao="conversas"><span class="menu-item__icone">▤</span> Conversas</button>
-        <button class="menu-item" type="button" data-acao="lembretes"><span class="menu-item__icone">♧</span> Lembretes</button>
-        <button class="menu-item" type="button" data-acao="anotacoes"><span class="menu-item__icone">▧</span> Anotações</button>
-        <button class="menu-item" type="button" data-acao="configuracoes"><span class="menu-item__icone">⚙</span> Configurações</button>
+        <button id="botaoNova" class="menu-item active" type="button">
+          <span class="menu-item__icone">＋</span> Nova conversa
+        </button>
+        <button class="menu-item" type="button" data-acao="conversas">
+          <span class="menu-item__icone">☰</span> Conversas
+        </button>
+        <button class="menu-item" type="button" data-acao="lembretes">
+          <span class="menu-item__icone">◷</span> Lembretes
+        </button>
+        <button class="menu-item" type="button" data-acao="anotacoes">
+          <span class="menu-item__icone">✎</span> Anotações
+        </button>
+        <button class="menu-item" type="button" data-acao="configuracoes">
+          <span class="menu-item__icone">⚙</span> Configurações
+        </button>
       </nav>
 
       <div class="sidebar__rodape">
-        <span class="tema-label"><span aria-hidden="true">☾</span> Tema</span>
-        <label class="switch" for="toggle-tema" aria-label="Alternar tema">
-          <input type="checkbox" id="toggle-tema">
-          <span class="switch__trilho"></span>
-        </label>
-        <span class="tema-sol" aria-hidden="true">☼</span>
+        <div class="tema-toggle-wrap">
+          <span class="tema-label">Tema</span>
+          <label class="switch" for="toggle-tema" aria-label="Alternar tema claro/escuro">
+            <input type="checkbox" id="toggle-tema">
+            <span class="switch__trilho"></span>
+          </label>
+        </div>
       </div>
     </aside>
 
@@ -47,15 +62,29 @@
         <button class="icon-button menu-mobile" id="abrirMenu" type="button" aria-label="Abrir menu">☰</button>
         <div class="header-info">
           <div class="header-info__simbolo" aria-hidden="true">✦</div>
-          <div><strong>Veltron</strong><small>Seu assistente pessoal sempre pronto para ajudar.</small></div>
+          <div>
+            <strong>Veltron</strong>
+            <small>Seu assistente pessoal sempre pronto para ajudar.</small>
+          </div>
         </div>
+        <button class="icon-button" id="maisOpcoes" type="button" aria-label="Mais opções" title="Sobre">⋯</button>
       </header>
 
       <section id="mensagens" class="chat__mensagens" aria-live="polite" aria-label="Conversa"></section>
 
       <div id="sugestoes" class="sugestoes" aria-label="Sugestões de conversa">
-        <button class="sugestao-chip" data-texto="Explica-me o que é uma API" type="button"><span>📚</span> Explica-me o que é uma API</button>
-        <button class="sugestao-chip" data-texto="Ajuda-me a estudar JavaScript" type="button"><span>💻</span> Ajuda-me a estudar JavaScript</button>
+        <button class="sugestao-chip" data-texto="Explica-me o que é uma API" type="button">
+          <span>📚</span> Explica-me o que é uma API
+        </button>
+        <button class="sugestao-chip" data-texto="Ajuda-me a estudar JavaScript" type="button">
+          <span>💻</span> Ajuda-me a estudar JavaScript
+        </button>
+        <button class="sugestao-chip" data-texto="Sugere um plano de produtividade" type="button">
+          <span>⚡</span> Plano de produtividade
+        </button>
+        <button class="sugestao-chip" data-texto="Resume as últimas notícias de tecnologia" type="button">
+          <span>📰</span> Notícias de tech
+        </button>
       </div>
 
       <footer class="chat__rodape">
@@ -66,15 +95,20 @@
           </div>
           <textarea id="caixa" placeholder="Escreve para o Veltron..." rows="1" maxlength="2000" aria-label="Escreve a tua mensagem"></textarea>
           <div class="formulario__acoes">
-            <button class="composer-tool microfone" id="microfoneBtn" type="button" aria-label="Ditado por voz" title="Ditado por voz">♩</button>
-            <button id="botao" class="btn-enviar" type="submit" aria-label="Enviar mensagem" title="Enviar mensagem"><span>➤</span></button>
+            <button class="composer-tool microfone" id="microfoneBtn" type="button" aria-label="Ditado por voz" title="Ditado por voz">🎤</button>
+            <button id="botao" class="btn-enviar" type="submit" aria-label="Enviar mensagem" title="Enviar">
+              <span>➤</span>
+            </button>
           </div>
         </form>
-        <div class="composer-meta"><span id="contador">0 / 2000</span></div>
+        <div class="composer-meta">
+          <span id="contador">0 / 2000</span>
+        </div>
         <p class="aviso-legal">Veltron pode cometer erros. Considera sempre verificar a informação importante.</p>
       </footer>
     </main>
   </div>
+
   <div class="sidebar-overlay" id="sidebarOverlay"></div>
   <script src="app.js"></script>
 </body>
