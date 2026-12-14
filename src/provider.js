@@ -3,12 +3,10 @@
 // Se um dia quiseres trocar o Gemini por outra IA (Groq, Ollama...),
 // mudas só este ficheiro. O resto do projecto continua igual.
 
+const { montarInstrucoes } = require("./personalidade");
+
 // Instruções que dizem à IA como ela deve se comportar.
-// Podes mudar este texto para dar outra personalidade à tua assistente.
-const INSTRUCOES_DO_SISTEMA =
-  "Tu és uma assistente virtual simpática e clara. " +
-  "Responde sempre em português, de forma directa e fácil de entender. " +
-  "Se não souberes uma coisa, diz que não sabes em vez de inventar.";
+const INSTRUCOES_DO_SISTEMA = montarInstrucoes();
 
 // Um erro nosso, com uma mensagem que podemos mostrar ao utilizador.
 // O "status" é o código HTTP que o servidor vai devolver.
@@ -151,7 +149,7 @@ function prepararPedidoGemini(texto, opcoes = {}, stream = false) {
       "x-goog-api-key": chave,
     },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: INSTRUCOES_DO_SISTEMA }] },
+      systemInstruction: { parts: [{ text: opcoes.instrucoes ?? INSTRUCOES_DO_SISTEMA }] },
       contents: montarConteudo(opcoes.historico ?? [], texto),
     }),
   };

@@ -338,7 +338,7 @@ test("servidor: serve a página inicial", async () => {
     const resposta = await fetch(url + "/");
     const html = await resposta.text();
     assert.strictEqual(resposta.status, 200);
-    assert.ok(html.includes("Veltron"));
+    assert.ok(html.includes("Veltron"), "A página deve conter o nome Veltron");
   } finally {
     await fechar();
   }

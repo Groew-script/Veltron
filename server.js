@@ -78,6 +78,11 @@ function validarPedidoDeChat(req, res) {
   return { mensagem: mensagem.trim(), historico };
 }
 
+// Rota para obter informações públicas sobre a assistente
+app.get("/api/info", (req, res) => {
+  res.json({ nome: "Veltron" });
+});
+
 // A página chama esta rota quando o utilizador envia uma mensagem.
 app.post("/api/chat", async (req, res) => {
   const validado = validarPedidoDeChat(req, res);

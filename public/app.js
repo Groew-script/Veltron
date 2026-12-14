@@ -8,16 +8,30 @@ const caixa = document.getElementById("caixa");
 const botao = document.getElementById("botao");
 const sugestoes = document.getElementById("sugestoes");
 const contador = document.getElementById("contador");
-const btnLimpar = document.getElementById("btn-limpar");
+const btnLimpar = document.getElementById("botaoNova");
 const btnTema = document.getElementById("btn-tema");
 const botaoNova = document.getElementById("botaoNova");
 
 const CHAVE_HISTORICO = "assistente:conversa";
-const MENSAGEM_INICIAL =
-  "Olá! Sou a Veltron, a tua assistente virtual. Em que posso ajudar hoje?";
+let MENSAGEM_INICIAL = "Olá! Sou o Veltron. Em que posso ajudar?";
+
+// Carrega o nome do Veltron da API
+async function carregarInfo() {
+  try {
+    const res = await fetch("/api/info");
+    const dados = await res.json();
+    const nome = dados.nome || "Veltron";
+    document.title = nome;
+    document.querySelector(".chat-header strong").textContent = nome;
+    MENSAGEM_INICIAL = `Olá, William. Sou o ${nome}. Em que posso ajudar?`;
+    if (historico.length === 0) {
+      listaDeMensagens.innerHTML = "";
+      adicionarMensagem(MENSAGEM_INICIAL, "assistente");
+    }
+  } catch (e) {}
+}
 
 let historico = [];
-
 // Carrega o histórico ao abrir a página
 try {
   const guardado = localStorage.getItem(CHAVE_HISTORICO);
@@ -179,7 +193,6 @@ async function enviarMensagem(textoOpcional) {
       }
     }
 
-    // Sucesso: guarda no histórico
     historico.push({ papel: "utilizador", texto });
     historico.push({ papel: "assistente", texto: textoAcumulado.trim() });
     try {
@@ -194,6 +207,7 @@ async function enviarMensagem(textoOpcional) {
 }
 
 // Inicialização
+carregarInfo();
 historico.forEach((m) => adicionarMensagem(m.texto, m.papel));
 if (historico.length === 0) adicionarMensagem(MENSAGEM_INICIAL, "assistente");
 
