@@ -108,6 +108,16 @@ function criarSinalComTimeout(timeoutMs, sinalExterno) {
   return controlador.signal;
 }
 
+// Converte o histórico para o formato que o Gemini espera.
+function montarConteudo(historico, textoNovo) {
+  const conteudos = historico.map((m) => ({
+    role: m.papel === "utilizador" ? "user" : "model",
+    parts: [{ text: m.texto }],
+  }));
+  conteudos.push({ role: "user", parts: [{ text: textoNovo }] });
+  return conteudos;
+}
+
 function prepararPedidoGemini(texto, opcoes = {}, stream = false) {
   const chaveBruta = opcoes.chave ?? process.env.GEMINI_API_KEY;
   const chave = typeof chaveBruta === "string" ? chaveBruta.trim() : "";
@@ -138,13 +148,11 @@ function prepararPedidoGemini(texto, opcoes = {}, stream = false) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      // A chave vai no cabeçalho, nunca no endereço (URL),
-      // porque endereços ficam guardados em registos.
       "x-goog-api-key": chave,
     },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: INSTRUCOES_DO_SISTEMA }] },
-      contents: [{ role: "user", parts: [{ text: texto }] }],
+      contents: montarConteudo(opcoes.historico ?? [], texto),
     }),
   };
 

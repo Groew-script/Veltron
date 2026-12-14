@@ -1,60 +1,41 @@
-# Veltron
+# Veltron (Versão 2)
 
-Um assistente virtual simples e seguro, desenvolvido em **Node.js**, que utiliza a API do **Google Gemini** para conversação.
+Um assistente virtual simples e seguro, desenvolvido em **Node.js**, que utiliza a API do **Google Gemini** para conversação. Agora com memória de contexto.
 
 ---
 
-## 🚀 Como funciona
+## 🧠 Como a memória funciona
+A assistente não tem memória no servidor. Em vez disso, a página guarda a conversa no seu navegador e reenvia as mensagens recentes (até 20) em cada nova pergunta. 
+*   **Limites:** Guardamos o histórico localmente e enviamos apenas o necessário para manter o contexto.
+*   **Segurança:** Se usar um computador partilhado, clique sempre em **"Nova conversa"** antes de sair para limpar o histórico do navegador.
 
 ```mermaid
 graph LR
-    A[Navegador] -->|Mensagem| B(Servidor Node.js)
+    A[Navegador] -->|Mensagem + Histórico| B(Servidor Node.js)
     B -->|API Request| C[Google Gemini]
     C -->|Resposta| B
     B -->|Resposta| A
 ```
 
-**Segurança em foco:** A chave da API é processada apenas no lado do servidor, protegendo suas credenciais contra exposição no navegador.
-
 ---
 
 ## 📦 Estrutura do Projeto
-
 *   `server.js`: Servidor principal.
 *   `src/provider.js`: Integração com a API do Gemini.
-*   `public/`: Interface do usuário (HTML/CSS/JS).
+*   `src/historico.js`: Gestão e validação do histórico de conversa.
+*   `public/`: Interface do usuário.
 *   `test/`: Testes automatizados.
-*   `.env.example`: Template para configurações.
 
 ---
 
 ## 🛠️ Instalação e Execução
-
-### 1. Pré-requisitos
-Certifique-se de ter o **Node.js (LTS)** instalado:
-```bash
-node -v # Deve mostrar v18+
-```
-
-### 2. Configuração
 1. Obtenha sua chave gratuita em [Google AI Studio](https://aistudio.google.com/apikey).
-2. Configure o projeto:
-```bash
-npm install
-cp .env.example .env
-```
-3. Edite o arquivo `.env` e insira sua `GEMINI_API_KEY`.
-
-### 3. Iniciar
-```bash
-npm start
-```
-Acesse `http://localhost:3000` no seu navegador.
+2. Configure: `npm install` e crie o ficheiro `.env` com `GEMINI_API_KEY`.
+3. Inicie: `npm start`. Acesse `http://localhost:3000`.
 
 ---
 
 ## 🧪 Testes
-Execute os testes para validar o funcionamento sem consumir sua cota da API:
 ```bash
 npm test
 ```
@@ -62,12 +43,9 @@ npm test
 ---
 
 ## ⚠️ Segurança Importante
-**Nunca envie o arquivo `.env` para o GitHub.** 
-O arquivo `.gitignore` já está configurado para ignorá-lo. Se, por engano, expor sua chave, revogue-a imediatamente no [Google AI Studio](https://aistudio.google.com/apikey).
+**Nunca envie o arquivo `.env` para o GitHub.** Se, por engano, expor sua chave, revogue-a imediatamente no [Google AI Studio](https://aistudio.google.com/apikey).
 
 ---
 
 ## 🗺️ Roadmap
-- [ ] Persistência de histórico de chat.
-- [ ] Personalização de persona (system instructions).
 - [ ] Recursos avançados (voz, busca na web).

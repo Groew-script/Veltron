@@ -210,6 +210,28 @@ body {
   gap: 8px;
 }
 
+.btn-nova {
+  padding: 8px 12px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  border-radius: 10px;
+  border: 1px solid var(--borda);
+  background: transparent;
+  color: var(--texto-suave);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-nova:hover {
+  background: var(--chip-hover);
+  color: var(--texto);
+}
+
+.btn-nova:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .btn-icone {
   width: 38px;
   height: 38px;

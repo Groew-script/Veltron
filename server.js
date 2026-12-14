@@ -7,6 +7,7 @@ require("dotenv").config(); // lê o ficheiro .env e carrega as variáveis
 const path = require("path");
 const express = require("express");
 const { perguntar, perguntarEmStream, ErroDoAssistente } = require("./src/provider");
+const { prepararHistorico } = require("./src/historico");
 
 const app = express();
 const PORTA = process.env.PORT || 3000;
@@ -40,8 +41,8 @@ setInterval(() => {
   }
 }, 60000).unref();
 
-// Aceita pedidos com JSON, mas só até 10 KB.
-app.use(express.json({ limit: "10kb" }));
+// Aceita pedidos com JSON, até 200 KB para suportar histórico.
+app.use(express.json({ limit: "200kb" }));
 
 // Serve os ficheiros da pasta "public" (index.html, style.css, app.js).
 app.use(express.static(path.join(__dirname, "public")));
@@ -68,16 +69,23 @@ function validarPedidoDeChat(req, res) {
     return null;
   }
 
-  return mensagem.trim();
+  const { historico, erro } = prepararHistorico(req.body?.historico);
+  if (erro) {
+    res.status(400).json({ erro });
+    return null;
+  }
+
+  return { mensagem: mensagem.trim(), historico };
 }
 
 // A página chama esta rota quando o utilizador envia uma mensagem.
 app.post("/api/chat", async (req, res) => {
-  const mensagem = validarPedidoDeChat(req, res);
-  if (!mensagem) return;
+  const validado = validarPedidoDeChat(req, res);
+  if (!validado) return;
+  const { mensagem, historico } = validado;
 
   try {
-    const resposta = await perguntar(mensagem);
+    const resposta = await perguntar(mensagem, { historico });
     res.json({ resposta });
   } catch (erro) {
     if (erro instanceof ErroDoAssistente) {
@@ -91,8 +99,9 @@ app.post("/api/chat", async (req, res) => {
 
 // Versão em streaming (SSE) para mostrar a resposta palavra a palavra.
 app.post("/api/chat/stream", async (req, res) => {
-  const mensagem = validarPedidoDeChat(req, res);
-  if (!mensagem) return;
+  const validado = validarPedidoDeChat(req, res);
+  if (!validado) return;
+  const { mensagem, historico } = validado;
 
   res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
   res.setHeader("Cache-Control", "no-cache");
@@ -120,7 +129,7 @@ app.post("/api/chat/stream", async (req, res) => {
       (pedaco) => {
         enviarEvento({ pedaco });
       },
-      { signal: controlador.signal }
+      { signal: controlador.signal, historico }
     );
     enviarEvento({ fim: true });
   } catch (erro) {
@@ -148,7 +157,7 @@ app.use((erro, req, res, next) => {
     return next(erro);
   }
   if (erro.type === "entity.too.large") {
-    return res.status(413).json({ erro: "A mensagem é grande demais." });
+    return res.status(413).json({ erro: "A conversa é grande demais. Começa uma nova." });
   }
   if (erro instanceof SyntaxError) {
     return res.status(400).json({ erro: "Pedido inválido." });
