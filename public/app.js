@@ -397,8 +397,8 @@ document.getElementById("maisOpcoes").addEventListener("click", () => {
 
 const sidebar = document.getElementById("sidebar"); const overlay = document.getElementById("sidebarOverlay");
 function fecharSidebar() { sidebar.classList.remove("aberta"); overlay.classList.remove("visivel"); }
-document.getElementById("abrirMenu").addEventListener("click", () => { sidebar.classList.add("aberta"); overlay.classList.add("visivel"); });
-document.getElementById("fecharMenu").addEventListener("click", fecharSidebar);
+document.getElementById("abrirMenu")?.addEventListener("click", () => { sidebar.classList.add("aberta"); overlay.classList.add("visivel"); });
+document.getElementById("fecharMenu")?.addEventListener("click", fecharSidebar);
 overlay.addEventListener("click", fecharSidebar);
 
 const microfone = document.getElementById("microfoneBtn");
