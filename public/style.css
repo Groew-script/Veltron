@@ -1017,3 +1017,76 @@ button, input, textarea {
 /* Tamanho do texto das mensagens (Configurações) */
 [data-texto="pequeno"] .mensagem { font-size: 13px; }
 [data-texto="grande"] .mensagem { font-size: 16.5px; }
+
+/* =========================================================
+   Refinamentos visuais (ícones SVG, composer, leitura)
+   ========================================================= */
+.menu-item__icone,
+.header-info__simbolo,
+.icon-button,
+.composer-tool,
+.btn-enviar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.composer-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.composer-hint {
+  font-size: 0.72rem;
+  color: var(--text-quaternary);
+  letter-spacing: 0.01em;
+}
+
+@media (max-width: 640px) {
+  .composer-hint {
+    display: none;
+  }
+  .composer-meta {
+    justify-content: flex-end;
+  }
+}
+
+@keyframes msgFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.mensagem {
+  animation: msgFadeIn 220ms var(--ease-out) both;
+}
+
+.balao pre {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  overflow-x: auto;
+  margin: 10px 0;
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.balao code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.88em;
+}
+
+.balao :not(pre) > code {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 2px 6px;
+}

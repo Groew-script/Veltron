@@ -78,6 +78,11 @@ function validarPedidoDeChat(req, res) {
   return { mensagem: mensagem.trim(), historico };
 }
 
+// Rota de healthcheck para monitorização em produção
+app.get("/health", (req, res) => {
+  res.json({ ok: true, uptime: Math.floor(process.uptime()) });
+});
+
 // Rota para obter informações públicas sobre a assistente
 app.get("/api/info", (req, res) => {
   res.json({ nome: "Veltron" });

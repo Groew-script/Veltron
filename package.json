@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "check": "node -e \"const fs=require('fs'),p=require('path'),{execFileSync}=require('child_process');const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(p.join(d,e.name)):e.name.endsWith('.js')?[p.join(d,e.name)]:[]);for(const f of['server.js',...walk('src'),...walk('public'),...walk('test')])execFileSync(process.execPath,['--check',f],{stdio:'inherit'});console.log('Sintaxe OK')\""
   },
   "engines": {
     "node": ">=18"

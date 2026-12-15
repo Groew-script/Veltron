@@ -111,9 +111,13 @@ function horaAtual() {
 function criarFeedback(conteudo) {
   const feedback = document.createElement("div");
   feedback.className = "feedback";
-  [["👍", "Gostei"], ["👎", "Não gostei"]].forEach(([icone, titulo]) => {
+  const icones = [
+    ['<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>', "Gostei"],
+    ['<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg>', "Não gostei"]
+  ];
+  icones.forEach(([svg, titulo]) => {
     const btn = document.createElement("button");
-    btn.type = "button"; btn.className = "btn-feedback"; btn.textContent = icone;
+    btn.type = "button"; btn.className = "btn-feedback"; btn.innerHTML = svg;
     btn.title = titulo; btn.setAttribute("aria-label", titulo);
     btn.addEventListener("click", () => {
       feedback.querySelectorAll("button").forEach(b => b.classList.remove("selecionado"));
@@ -165,8 +169,10 @@ async function enviarMensagem(textoOpcional) {
   caixa.value = ""; caixa.style.height = "auto"; atualizarContador(); definirOcupado(true);
   const aviso = adicionarIndicadorPensando();
   let balaoResposta = null; let linhaResposta = null; let textoAcumulado = "";
+  const mensagemParaEnviar = anexosContexto ? `${anexosContexto}\n\nPedido do utilizador:\n${texto}` : texto;
+  anexosContexto = "";
   try {
-    const resposta = await fetch("/api/chat/stream", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mensagem: texto, historico: historico.slice(-20) }) });
+    const resposta = await fetch("/api/chat/stream", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mensagem: mensagemParaEnviar, historico: historico.slice(-20) }) });
     if (!resposta.ok) {
       const dados = await resposta.json().catch(() => ({})); aviso.remove(); adicionarMensagem(dados.erro || "Algo correu mal.", "erro"); return;
     }
@@ -247,9 +253,147 @@ caixa.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey &&
 caixa.addEventListener("input", () => { caixa.style.height = "auto"; caixa.style.height = `${Math.min(caixa.scrollHeight, 180)}px`; atualizarContador(); });
 sugestoes.querySelectorAll("[data-texto]").forEach(btn => btn.addEventListener("click", () => enviarMensagem(btn.dataset.texto)));
 document.getElementById("atalhoBtn").addEventListener("click", () => { sugestoes.classList.toggle("oculto"); });
-document.getElementById("anexarBtn").addEventListener("click", () => { alert("O envio de ficheiros ainda não está disponível nesta versão do Veltron."); });
+const painelFundoEl = document.getElementById("painelFundo");
+const painelFecharEl = document.getElementById("painelFechar");
+function fecharPopup() {
+  if (painelFundoEl) painelFundoEl.hidden = true;
+}
+painelFecharEl?.addEventListener("click", fecharPopup);
+painelFundoEl?.addEventListener("click", (e) => {
+  if (e.target === painelFundoEl) fecharPopup();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && painelFundoEl && !painelFundoEl.hidden) fecharPopup();
+});
+
+const inputFicheiros = document.createElement("input");
+inputFicheiros.type = "file";
+inputFicheiros.multiple = true;
+inputFicheiros.hidden = true;
+document.body.appendChild(inputFicheiros);
+
+const inputPasta = document.createElement("input");
+inputPasta.type = "file";
+inputPasta.multiple = true;
+inputPasta.setAttribute("webkitdirectory", "");
+inputPasta.setAttribute("directory", "");
+inputPasta.hidden = true;
+document.body.appendChild(inputPasta);
+
+const IGNORAR_PASTAS = ["node_modules/", ".git/", "dist/", "build/", ".next/"];
+const EXT_TEXTO = /\.(js|ts|jsx|tsx|json|html|css|md|txt|py|java|c|cpp|h|cs|php|rb|go|rs|sql|env|yml|yaml|xml|bat|sh)$/i;
+let anexosContexto = "";
+
+const anexarMenu = document.createElement("div");
+anexarMenu.className = "anexar-menu";
+anexarMenu.hidden = true;
+anexarMenu.style.cssText = "position:fixed;z-index:1200;min-width:210px;padding:6px;border-radius:12px;background:var(--fundo-painel, #151923);border:1px solid rgba(255,255,255,0.12);box-shadow:0 12px 32px rgba(0,0,0,0.45);backdrop-filter:blur(12px);display:flex;flex-direction:column;gap:4px;opacity:0;transform:translateY(6px) scale(0.97);transition:opacity 0.16s ease, transform 0.16s ease;";
+anexarMenu.innerHTML = `
+  <button id="btnEscolherFicheiros" type="button" style="display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:none;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13.5px;cursor:pointer;text-align:left;">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+    Selecionar ficheiros
+  </button>
+  <button id="btnEscolherPasta" type="button" style="display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:none;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13.5px;cursor:pointer;text-align:left;">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
+    Selecionar pasta
+  </button>
+`;
+document.body.appendChild(anexarMenu);
+
+anexarMenu.querySelectorAll("button").forEach(b => {
+  b.addEventListener("mouseenter", () => { b.style.background = "rgba(255,255,255,0.08)"; });
+  b.addEventListener("mouseleave", () => { b.style.background = "transparent"; });
+});
+
+function abrirAnexarMenu() {
+  const btn = document.getElementById("anexarBtn");
+  const rect = btn.getBoundingClientRect();
+  anexarMenu.hidden = false;
+  anexarMenu.style.left = `${Math.max(12, rect.left)}px`;
+  anexarMenu.style.bottom = `${window.innerHeight - rect.top + 8}px`;
+  requestAnimationFrame(() => {
+    anexarMenu.style.opacity = "1";
+    anexarMenu.style.transform = "translateY(0) scale(1)";
+  });
+}
+function fecharAnexarMenu() {
+  if (anexarMenu.hidden) return;
+  anexarMenu.style.opacity = "0";
+  anexarMenu.style.transform = "translateY(6px) scale(0.97)";
+  setTimeout(() => { anexarMenu.hidden = true; }, 160);
+}
+
+document.getElementById("btnEscolherFicheiros").addEventListener("click", () => { fecharAnexarMenu(); inputFicheiros.click(); });
+document.getElementById("btnEscolherPasta").addEventListener("click", () => { fecharAnexarMenu(); inputPasta.click(); });
+document.addEventListener("click", (e) => {
+  if (!anexarMenu.hidden && !anexarMenu.contains(e.target) && e.target.id !== "anexarBtn" && !e.target.closest("#anexarBtn")) {
+    fecharAnexarMenu();
+  }
+});
+
+async function processarSelecaoArquivos(files) {
+  const todos = Array.from(files || []).filter(f => {
+    const caminho = f.webkitRelativePath || f.name;
+    return !IGNORAR_PASTAS.some(p => caminho.includes(p));
+  });
+  if (!todos.length) return;
+
+  const legiveis = todos.filter(f => EXT_TEXTO.test(f.name) || f.type.startsWith("text/")).slice(0, 10);
+  const partes = [];
+  let totalChars = 0;
+
+  for (const f of legiveis) {
+    if (totalChars >= 14000) break;
+    try {
+      const texto = await f.text();
+      const trecho = texto.slice(0, 3500);
+      totalChars += trecho.length;
+      partes.push(`--- ${f.webkitRelativePath || f.name} ---\n${trecho}`);
+    } catch {}
+  }
+
+  const listaNomes = todos.slice(0, 25).map(f => f.webkitRelativePath || f.name).join(", ");
+  anexosContexto = `Contexto do projeto/ficheiros anexados (${todos.length} ficheiro(s): ${listaNomes}):\n\n${partes.join("\n\n")}`;
+
+  if (!caixa.value.trim()) {
+    caixa.value = `Analisa estes ${todos.length} ficheiro(s) que anexei e diz-me como podes ajudar.`;
+    caixa.dispatchEvent(new Event("input"));
+  }
+  caixa.focus();
+}
+inputFicheiros.addEventListener("change", () => { processarSelecaoArquivos(inputFicheiros.files); inputFicheiros.value = ""; });
+inputPasta.addEventListener("change", () => { processarSelecaoArquivos(inputPasta.files); inputPasta.value = ""; });
+
+document.getElementById("anexarBtn").addEventListener("click", () => {
+  if (anexarMenu.hidden) abrirAnexarMenu();
+  else fecharAnexarMenu();
+});
 document.getElementById("premiumInfo")?.addEventListener("click", () => { alert("As funcionalidades Premium estarão disponíveis numa atualização futura."); });
-document.getElementById("maisOpcoes").addEventListener("click", () => { alert("Veltron · Assistente pessoal\nVersão atual"); });
+document.getElementById("maisOpcoes").addEventListener("click", () => {
+  const fundo = document.getElementById("painelFundo");
+  const titulo = document.getElementById("painelTitulo");
+  const corpo = document.getElementById("painelCorpo");
+  if (!fundo || !titulo || !corpo) return;
+
+  titulo.textContent = "Sobre o Veltron";
+  corpo.innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:12px;line-height:1.5;">
+      <p><strong>Veltron</strong> é o teu assistente pessoal inteligente, pensado para conversar de forma natural e ajudar no dia a dia.</p>
+      <p><strong>Ano de criação:</strong> 2026<br><strong>Criador:</strong> Equipa Veltron</p>
+      <div>
+        <strong>O que posso fazer por ti:</strong>
+        <ul style="margin:6px 0 0 18px;display:flex;flex-direction:column;gap:4px;">
+          <li>Responder a perguntas e explicar temas complexos de forma simples</li>
+          <li>Ajudar a estudar, programar e rever textos</li>
+          <li>Organizar ideias, planos de produtividade e resumos</li>
+          <li>Guardar lembretes, anotações e histórico de conversas no navegador</li>
+          <li>Receber mensagens por voz através do microfone</li>
+        </ul>
+      </div>
+    </div>
+  `;
+  fundo.hidden = false;
+});
 
 const sidebar = document.getElementById("sidebar"); const overlay = document.getElementById("sidebarOverlay");
 function fecharSidebar() { sidebar.classList.remove("aberta"); overlay.classList.remove("visivel"); }
