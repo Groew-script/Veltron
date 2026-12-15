@@ -333,74 +333,105 @@ async function perguntarEmStream(texto, aoReceberPedaco, opcoesOriginais = {}) {
 }
 
 async function perguntarEmStreamUmModelo(texto, aoReceberPedaco, opcoes) {
-  const { url, initBase, buscar } = prepararPedidoGemini(texto, opcoes, true);
-  const resposta = await executarPedidoComTentativas(url, initBase, buscar, opcoes);
-
-  if (!resposta.body) {
-    throw new ErroDoAssistente(
-      "A IA não devolveu nenhuma resposta. Tenta de novo.",
-      502
-    );
-  }
-
-  const leitor = resposta.body.getReader();
-  const descodificador = new TextDecoder();
-  let buffer = "";
+  const { url, initBase, buscar, corpo } = prepararPedidoGemini(texto, opcoes, true);
   let textoCompleto = "";
 
-  const processarLinha = (linha) => {
-    const limpa = linha.trim();
-    if (!limpa.startsWith("data:")) return;
-    const jsonTexto = limpa.slice(5).trim();
-    if (!jsonTexto || jsonTexto === "[DONE]") return;
+  for (let passo = 0; passo < 5; passo++) {
+    const init = { ...initBase, body: JSON.stringify(corpo) };
+    const resposta = await executarPedidoComTentativas(url, init, buscar, opcoes);
 
-    let dados;
-    try {
-      dados = JSON.parse(jsonTexto);
-    } catch {
-      return;
+    if (!resposta.body) {
+      throw new ErroDoAssistente(
+        "A IA não devolveu nenhuma resposta. Tenta de novo.",
+        502
+      );
     }
 
-    if (dados.error) {
-      throw traduzirErroDaApi(dados.error.code || 502, dados);
-    }
+    const leitor = resposta.body.getReader();
+    const descodificador = new TextDecoder();
+    let buffer = "";
+    const chamadas = [];
+    const partesModelo = [];
 
-    verificarBloqueio(dados);
+    const processarLinha = (linha) => {
+      const limpa = linha.trim();
+      if (!limpa.startsWith("data:")) return;
+      const jsonTexto = limpa.slice(5).trim();
+      if (!jsonTexto || jsonTexto === "[DONE]") return;
 
-    const pedaco = extrairTextoDasPartes(dados);
-    if (pedaco) {
-      textoCompleto += pedaco;
-      aoReceberPedaco(pedaco);
-    }
-  };
-
-  try {
-    while (true) {
-      const { done, value } = await leitor.read();
-      if (done) break;
-      buffer += descodificador.decode(value, { stream: true });
-      const linhas = buffer.split(/\r?\n/);
-      buffer = linhas.pop() ?? "";
-      for (const linha of linhas) {
-        processarLinha(linha);
+      let dados;
+      try {
+        dados = JSON.parse(jsonTexto);
+      } catch {
+        return;
       }
+
+      if (dados.error) {
+        throw traduzirErroDaApi(dados.error.code || 502, dados);
+      }
+
+      verificarBloqueio(dados);
+
+      const partes = dados?.candidates?.[0]?.content?.parts ?? [];
+      for (const p of partes) {
+        if (p.functionCall) {
+          chamadas.push(p);
+          partesModelo.push(p);
+        }
+      }
+
+      const pedaco = extrairTextoDasPartes(dados);
+      if (pedaco) {
+        textoCompleto += pedaco;
+        aoReceberPedaco(pedaco);
+      }
+    };
+
+    try {
+      while (true) {
+        const { done, value } = await leitor.read();
+        if (done) break;
+        buffer += descodificador.decode(value, { stream: true });
+        const linhas = buffer.split(/\r?\n/);
+        buffer = linhas.pop() ?? "";
+        for (const linha of linhas) {
+          processarLinha(linha);
+        }
+      }
+    } finally {
+      leitor.releaseLock?.();
     }
-  } finally {
-    leitor.releaseLock?.();
+
+    if (buffer) {
+      processarLinha(buffer);
+    }
+
+    if (chamadas.length > 0 && opcoes.usarFerramentas !== false) {
+      corpo.contents.push({ role: "model", parts: partesModelo });
+      const respostas = chamadas.map((p) => ({
+        functionResponse: {
+          name: p.functionCall.name,
+          response: executarFerramenta(p.functionCall.name, p.functionCall.args),
+        },
+      }));
+      corpo.contents.push({ role: "user", parts: respostas });
+      continue;
+    }
+
+    if (!textoCompleto.trim()) {
+      throw new ErroDoAssistente(
+        "A IA não devolveu nenhuma resposta. Tenta de novo.",
+        502
+      );
+    }
+
+    return textoCompleto.trim();
   }
 
-  if (buffer) {
-    processarLinha(buffer);
-  }
-
-  if (!textoCompleto.trim()) {
-    throw new ErroDoAssistente(
-      "A IA não devolveu nenhuma resposta. Tenta de novo.",
-      502
-    );
-  }
-
-  return textoCompleto.trim();
+  throw new ErroDoAssistente(
+    "A IA atingiu o limite de leituras seguidas. Tenta reformular a pergunta.",
+    502
+  );
 }
 
 module.exports = { perguntar, perguntarEmStream, ErroDoAssistente };

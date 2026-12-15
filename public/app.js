@@ -171,6 +171,7 @@ async function enviarMensagem(textoOpcional) {
   let balaoResposta = null; let linhaResposta = null; let textoAcumulado = "";
   const mensagemParaEnviar = anexosContexto ? `${anexosContexto}\n\nPedido do utilizador:\n${texto}` : texto;
   anexosContexto = "";
+  if (typeof anexosBarra !== "undefined") { anexosBarra.innerHTML = ""; anexosBarra.hidden = true; }
   try {
     const resposta = await fetch("/api/chat/stream", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mensagem: mensagemParaEnviar, historico: historico.slice(-20) }) });
     if (!resposta.ok) {
@@ -281,8 +282,64 @@ inputPasta.hidden = true;
 document.body.appendChild(inputPasta);
 
 const IGNORAR_PASTAS = ["node_modules/", ".git/", "dist/", "build/", ".next/"];
-const EXT_TEXTO = /\.(js|ts|jsx|tsx|json|html|css|md|txt|py|java|c|cpp|h|cs|php|rb|go|rs|sql|env|yml|yaml|xml|bat|sh)$/i;
+const EXT_BINARIAS = /\.(png|jpe?g|gif|webp|ico|bmp|svgz|mp3|wav|ogg|mp4|webm|avi|mov|woff2?|ttf|eot|otf|exe|dll|so|dylib|bin|class|pyc|o|a|7z|rar|tar|gz)$/i;
 let anexosContexto = "";
+
+function carregarScriptExterno(src) {
+  return new Promise((resolve, reject) => {
+    if (document.querySelector(`script[src="${src}"]`)) return resolve();
+    const s = document.createElement("script");
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = () => reject(new Error(`Falha ao carregar ${src}`));
+    document.head.appendChild(s);
+  });
+}
+
+async function extrairTextoPdf(arrayBuffer) {
+  await carregarScriptExterno("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
+  const pdfjsLib = window.pdfjsLib;
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  const paginas = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const pagina = await pdf.getPage(i);
+    const conteudo = await pagina.getTextContent();
+    paginas.push(conteudo.items.map(item => item.str).join(" "));
+    if (paginas.join("\n").length >= 3500) break;
+  }
+  return paginas.join("\n");
+}
+
+async function extrairTextoZip(arrayBuffer, nomeZip, limiteRestante) {
+  await carregarScriptExterno("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js");
+  const zip = await window.JSZip.loadAsync(arrayBuffer);
+  const partesZip = [];
+  let chars = 0;
+
+  for (const [caminho, entrada] of Object.entries(zip.files)) {
+    if (entrada.dir || IGNORAR_PASTAS.some(p => caminho.includes(p))) continue;
+    if (chars >= limiteRestante) break;
+    try {
+      if (/\.pdf$/i.test(caminho)) {
+        const buf = await entrada.async("arraybuffer");
+        const txt = (await extrairTextoPdf(buf)).slice(0, 3500);
+        if (txt.trim()) {
+          chars += txt.length;
+          partesZip.push(`--- ${nomeZip}/${caminho} ---\n${txt}`);
+        }
+      } else if (!EXT_BINARIAS.test(caminho)) {
+        const txt = await entrada.async("string");
+        if (!txt.includes("\0")) {
+          const trecho = txt.slice(0, 3500);
+          chars += trecho.length;
+          partesZip.push(`--- ${nomeZip}/${caminho} ---\n${trecho}`);
+        }
+      }
+    } catch {}
+  }
+  return { texto: partesZip.join("\n\n"), chars };
+}
 
 const anexarMenu = document.createElement("div");
 anexarMenu.className = "anexar-menu";
@@ -338,28 +395,71 @@ async function processarSelecaoArquivos(files) {
   });
   if (!todos.length) return;
 
-  const legiveis = todos.filter(f => EXT_TEXTO.test(f.name) || f.type.startsWith("text/")).slice(0, 10);
+  const legiveis = todos.filter(f => /\.pdf$/i.test(f.name) || /\.zip$/i.test(f.name) || !EXT_BINARIAS.test(f.name)).slice(0, 10);
   const partes = [];
   let totalChars = 0;
 
   for (const f of legiveis) {
     if (totalChars >= 14000) break;
+    const nome = f.webkitRelativePath || f.name;
     try {
-      const texto = await f.text();
-      const trecho = texto.slice(0, 3500);
-      totalChars += trecho.length;
-      partes.push(`--- ${f.webkitRelativePath || f.name} ---\n${trecho}`);
+      if (/\.pdf$/i.test(f.name)) {
+        const texto = await extrairTextoPdf(await f.arrayBuffer());
+        const trecho = texto.slice(0, 3500);
+        if (trecho.trim()) {
+          totalChars += trecho.length;
+          partes.push(`--- ${nome} ---\n${trecho}`);
+        }
+      } else if (/\.zip$/i.test(f.name)) {
+        const res = await extrairTextoZip(await f.arrayBuffer(), nome, 14000 - totalChars);
+        if (res.texto) {
+          totalChars += res.chars;
+          partes.push(res.texto);
+        }
+      } else {
+        const texto = await f.text();
+        if (!texto.includes("\0")) {
+          const trecho = texto.slice(0, 3500);
+          totalChars += trecho.length;
+          partes.push(`--- ${nome} ---\n${trecho}`);
+        }
+      }
     } catch {}
   }
 
   const listaNomes = todos.slice(0, 25).map(f => f.webkitRelativePath || f.name).join(", ");
   anexosContexto = `Contexto do projeto/ficheiros anexados (${todos.length} ficheiro(s): ${listaNomes}):\n\n${partes.join("\n\n")}`;
 
-  if (!caixa.value.trim()) {
-    caixa.value = `Analisa estes ${todos.length} ficheiro(s) que anexei e diz-me como podes ajudar.`;
-    caixa.dispatchEvent(new Event("input"));
-  }
+  const ehPasta = todos.some(f => f.webkitRelativePath && f.webkitRelativePath.includes("/"));
+  const tituloChip = ehPasta
+    ? `${todos[0].webkitRelativePath.split("/")[0]} (${todos.length} ficheiros)`
+    : (todos.length === 1 ? todos[0].name : `${todos.length} ficheiros`);
+  mostrarAnexoChip(tituloChip, ehPasta);
   caixa.focus();
+}
+
+const anexosBarra = document.createElement("div");
+anexosBarra.id = "anexosBarra";
+anexosBarra.hidden = true;
+anexosBarra.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;width:100%;padding:2px 0 6px;";
+caixa.parentElement.insertBefore(anexosBarra, caixa);
+
+function mostrarAnexoChip(titulo, ehPasta) {
+  const icone = ehPasta
+    ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>`
+    : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>`;
+  anexosBarra.innerHTML = `
+    <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);font-size:12.5px;max-width:100%;">
+      ${icone}
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px;">${titulo.replace(/</g, "&lt;")}</span>
+      <button type="button" id="removerAnexoBtn" aria-label="Remover anexo" style="border:none;background:transparent;color:inherit;cursor:pointer;font-size:14px;line-height:1;padding:0 2px;opacity:0.75;">&times;</button>
+    </span>`;
+  anexosBarra.hidden = false;
+  document.getElementById("removerAnexoBtn").addEventListener("click", () => {
+    anexosContexto = "";
+    anexosBarra.innerHTML = "";
+    anexosBarra.hidden = true;
+  });
 }
 inputFicheiros.addEventListener("change", () => { processarSelecaoArquivos(inputFicheiros.files); inputFicheiros.value = ""; });
 inputPasta.addEventListener("change", () => { processarSelecaoArquivos(inputPasta.files); inputPasta.value = ""; });
