@@ -4,6 +4,8 @@
 // mudas só este ficheiro. O resto do projecto continua igual.
 
 const { montarInstrucoes } = require("./personalidade");
+const { DECLARACOES_FERRAMENTAS, executarFerramenta } = require("./ferramentas");
+const { formatarMemoriaParaPrompt } = require("./memoria");
 
 // Instruções que dizem à IA como ela deve se comportar.
 const INSTRUCOES_DO_SISTEMA = montarInstrucoes();
@@ -176,19 +178,30 @@ function prepararPedidoGemini(texto, opcoes = {}, stream = false) {
     encodeURIComponent(modelo) +
     sufixo;
 
+  const instrucoesBase = opcoes.instrucoes ?? INSTRUCOES_DO_SISTEMA;
+  const instrucoesCompletas = opcoes.instrucoes
+    ? instrucoesBase
+    : instrucoesBase + formatarMemoriaParaPrompt();
+
+  const corpo = {
+    systemInstruction: { parts: [{ text: instrucoesCompletas }] },
+    contents: montarConteudo(opcoes.historico ?? [], texto),
+  };
+
+  if (opcoes.usarFerramentas !== false) {
+    corpo.tools = [{ functionDeclarations: DECLARACOES_FERRAMENTAS }];
+  }
+
   const initBase = {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "x-goog-api-key": chave,
     },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: opcoes.instrucoes ?? INSTRUCOES_DO_SISTEMA }] },
-      contents: montarConteudo(opcoes.historico ?? [], texto),
-    }),
+    body: JSON.stringify(corpo),
   };
 
-  return { url, initBase, buscar };
+  return { url, initBase, buscar, corpo };
 }
 
 async function executarPedidoComTentativas(url, initBase, buscar, opcoes = {}) {
@@ -250,29 +263,55 @@ async function perguntar(texto, opcoesOriginais = {}) {
 }
 
 async function perguntarUmModelo(texto, opcoes) {
-  const { url, initBase, buscar } = prepararPedidoGemini(texto, opcoes, false);
-  const resposta = await executarPedidoComTentativas(url, initBase, buscar, opcoes);
+  const { url, initBase, buscar, corpo } = prepararPedidoGemini(texto, opcoes, false);
+  const MAX_PASSOS = 5;
 
-  // Lemos o corpo como JSON. Se não for JSON, ficamos com um objecto vazio.
-  const dados = await resposta.json().catch(() => ({}));
+  for (let passo = 0; passo < MAX_PASSOS; passo++) {
+    const initAtual =
+      passo === 0 ? initBase : { ...initBase, body: JSON.stringify(corpo) };
+    const resposta = await executarPedidoComTentativas(url, initAtual, buscar, opcoes);
 
-  if (!resposta.ok) {
-    throw traduzirErroDaApi(resposta.status, dados);
+    // Lemos o corpo como JSON. Se não for JSON, ficamos com um objecto vazio.
+    const dados = await resposta.json().catch(() => ({}));
+
+    if (!resposta.ok) {
+      throw traduzirErroDaApi(resposta.status, dados);
+    }
+
+    // A IA pode recusar a pergunta por regras de segurança.
+    verificarBloqueio(dados);
+
+    const partes = dados?.candidates?.[0]?.content?.parts ?? [];
+    const chamadas = partes.filter((p) => p.functionCall);
+
+    if (chamadas.length > 0 && opcoes.usarFerramentas !== false) {
+      corpo.contents.push(dados.candidates[0].content);
+      const respostas = chamadas.map((p) => ({
+        functionResponse: {
+          name: p.functionCall.name,
+          response: executarFerramenta(p.functionCall.name, p.functionCall.args),
+        },
+      }));
+      corpo.contents.push({ role: "user", parts: respostas });
+      continue;
+    }
+
+    const textoDaResposta = extrairTextoDasPartes(dados).trim();
+
+    if (!textoDaResposta) {
+      throw new ErroDoAssistente(
+        "A IA não devolveu nenhuma resposta. Tenta de novo.",
+        502
+      );
+    }
+
+    return textoDaResposta;
   }
 
-  // A IA pode recusar a pergunta por regras de segurança.
-  verificarBloqueio(dados);
-
-  const textoDaResposta = extrairTextoDasPartes(dados).trim();
-
-  if (!textoDaResposta) {
-    throw new ErroDoAssistente(
-      "A IA não devolveu nenhuma resposta. Tenta de novo.",
-      502
-    );
-  }
-
-  return textoDaResposta;
+  throw new ErroDoAssistente(
+    "A IA atingiu o limite de leituras seguidas. Tenta reformular a pergunta.",
+    502
+  );
 }
 
 // Envia a pergunta em streaming (SSE) e chama aoReceberPedaco à medida que o texto chega.
