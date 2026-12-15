@@ -127,6 +127,18 @@ function criarFeedback(conteudo) {
   });
   conteudo.appendChild(feedback);
 }
+function formatarMarkdown(texto) {
+  const seguro = texto
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  return seguro
+    .replace(/^#{1,3}\s+(.+)$/gm, "<strong>$1</strong>")
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*([^*\n]+?)\*/g, "<em>$1</em>")
+    .replace(/`([^`\n]+?)`/g, "<code style=\"background:rgba(255,255,255,0.1);padding:1px 5px;border-radius:4px;font-size:0.9em;\">$1</code>")
+    .replace(/\n/g, "<br>");
+}
 function adicionarMensagem(texto, tipo) {
   const linha = document.createElement("div");
   linha.className = `mensagem-linha mensagem-linha--${tipo}`;
@@ -134,7 +146,9 @@ function adicionarMensagem(texto, tipo) {
   avatar.className = `mensagem-avatar mensagem-avatar--${tipo}`;
   avatar.textContent = tipo === "utilizador" ? "Tu" : "V";
   const conteudo = document.createElement("div"); conteudo.className = "mensagem-conteudo";
-  const balao = document.createElement("div"); balao.className = `mensagem mensagem--${tipo}`; balao.textContent = texto;
+  const balao = document.createElement("div"); balao.className = `mensagem mensagem--${tipo}`;
+  if (tipo === "assistente") balao.innerHTML = formatarMarkdown(texto);
+  else balao.textContent = texto;
   const meta = document.createElement("div"); meta.className = "mensagem-meta"; meta.textContent = horaAtual();
   conteudo.append(balao, meta);
   if (tipo === "assistente") {
@@ -169,11 +183,11 @@ async function enviarMensagem(textoOpcional) {
   caixa.value = ""; caixa.style.height = "auto"; atualizarContador(); definirOcupado(true);
   const aviso = adicionarIndicadorPensando();
   let balaoResposta = null; let linhaResposta = null; let textoAcumulado = "";
-  const mensagemParaEnviar = anexosContexto ? `${anexosContexto}\n\nPedido do utilizador:\n${texto}` : texto;
+  const anexosParaEnviar = anexosContexto;
   anexosContexto = "";
   if (typeof anexosBarra !== "undefined") { anexosBarra.innerHTML = ""; anexosBarra.hidden = true; }
   try {
-    const resposta = await fetch("/api/chat/stream", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mensagem: mensagemParaEnviar, historico: historico.slice(-20) }) });
+    const resposta = await fetch("/api/chat/stream", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mensagem: texto, anexos: anexosParaEnviar, historico: historico.slice(-20) }) });
     if (!resposta.ok) {
       const dados = await resposta.json().catch(() => ({})); aviso.remove(); adicionarMensagem(dados.erro || "Algo correu mal.", "erro"); return;
     }
@@ -188,7 +202,7 @@ async function enviarMensagem(textoOpcional) {
         if (evento.pedaco) {
           textoAcumulado += evento.pedaco;
           if (!balaoResposta) { aviso.remove(); linhaResposta = adicionarMensagem("", "assistente"); balaoResposta = linhaResposta.querySelector(".mensagem"); }
-          balaoResposta.textContent = textoAcumulado.trimStart(); listaDeMensagens.scrollTop = listaDeMensagens.scrollHeight;
+          balaoResposta.innerHTML = formatarMarkdown(textoAcumulado.trimStart()); listaDeMensagens.scrollTop = listaDeMensagens.scrollHeight;
         }
       }
     }
@@ -302,11 +316,15 @@ async function extrairTextoPdf(arrayBuffer) {
   pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
   const paginas = [];
-  for (let i = 1; i <= pdf.numPages; i++) {
+  const maxPaginas = Math.min(pdf.numPages, 1000);
+  let total = 0;
+  for (let i = 1; i <= maxPaginas; i++) {
     const pagina = await pdf.getPage(i);
     const conteudo = await pagina.getTextContent();
-    paginas.push(conteudo.items.map(item => item.str).join(" "));
-    if (paginas.join("\n").length >= 3500) break;
+    const txt = conteudo.items.map(item => item.str).join(" ");
+    paginas.push(txt);
+    total += txt.length;
+    if (total >= 150000) break;
   }
   return paginas.join("\n");
 }
@@ -323,7 +341,7 @@ async function extrairTextoZip(arrayBuffer, nomeZip, limiteRestante) {
     try {
       if (/\.pdf$/i.test(caminho)) {
         const buf = await entrada.async("arraybuffer");
-        const txt = (await extrairTextoPdf(buf)).slice(0, 3500);
+        const txt = (await extrairTextoPdf(buf)).slice(0, 150000);
         if (txt.trim()) {
           chars += txt.length;
           partesZip.push(`--- ${nomeZip}/${caminho} ---\n${txt}`);
@@ -331,7 +349,7 @@ async function extrairTextoZip(arrayBuffer, nomeZip, limiteRestante) {
       } else if (!EXT_BINARIAS.test(caminho)) {
         const txt = await entrada.async("string");
         if (!txt.includes("\0")) {
-          const trecho = txt.slice(0, 3500);
+          const trecho = txt.slice(0, 150000);
           chars += trecho.length;
           partesZip.push(`--- ${nomeZip}/${caminho} ---\n${trecho}`);
         }
@@ -400,18 +418,18 @@ async function processarSelecaoArquivos(files) {
   let totalChars = 0;
 
   for (const f of legiveis) {
-    if (totalChars >= 14000) break;
+    if (totalChars >= 150000) break;
     const nome = f.webkitRelativePath || f.name;
     try {
       if (/\.pdf$/i.test(f.name)) {
         const texto = await extrairTextoPdf(await f.arrayBuffer());
-        const trecho = texto.slice(0, 3500);
+        const trecho = texto.slice(0, 150000 - totalChars);
         if (trecho.trim()) {
           totalChars += trecho.length;
           partes.push(`--- ${nome} ---\n${trecho}`);
         }
       } else if (/\.zip$/i.test(f.name)) {
-        const res = await extrairTextoZip(await f.arrayBuffer(), nome, 14000 - totalChars);
+        const res = await extrairTextoZip(await f.arrayBuffer(), nome, 150000 - totalChars);
         if (res.texto) {
           totalChars += res.chars;
           partes.push(res.texto);
@@ -419,7 +437,7 @@ async function processarSelecaoArquivos(files) {
       } else {
         const texto = await f.text();
         if (!texto.includes("\0")) {
-          const trecho = texto.slice(0, 3500);
+          const trecho = texto.slice(0, 150000 - totalChars);
           totalChars += trecho.length;
           partes.push(`--- ${nome} ---\n${trecho}`);
         }
@@ -441,18 +459,21 @@ async function processarSelecaoArquivos(files) {
 const anexosBarra = document.createElement("div");
 anexosBarra.id = "anexosBarra";
 anexosBarra.hidden = true;
-anexosBarra.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;width:100%;padding:2px 0 6px;";
+anexosBarra.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;flex-basis:100%;width:100%;order:-1;padding:2px 0 8px;";
+caixa.parentElement.style.flexWrap = "wrap";
 caixa.parentElement.insertBefore(anexosBarra, caixa);
+caixa.style.scrollbarWidth = "none";
+caixa.style.overflowY = "hidden";
 
 function mostrarAnexoChip(titulo, ehPasta) {
   const icone = ehPasta
-    ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>`
-    : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>`;
+    ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>`
+    : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>`;
   anexosBarra.innerHTML = `
-    <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);font-size:12.5px;max-width:100%;">
+    <span style="display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);font-size:13px;max-width:100%;">
       ${icone}
-      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px;">${titulo.replace(/</g, "&lt;")}</span>
-      <button type="button" id="removerAnexoBtn" aria-label="Remover anexo" style="border:none;background:transparent;color:inherit;cursor:pointer;font-size:14px;line-height:1;padding:0 2px;opacity:0.75;">&times;</button>
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px;">${titulo.replace(/</g, "&lt;")}</span>
+      <button type="button" id="removerAnexoBtn" aria-label="Remover anexo" style="border:none;background:transparent;color:inherit;cursor:pointer;font-size:15px;line-height:1;padding:0 2px;opacity:0.75;">&times;</button>
     </span>`;
   anexosBarra.hidden = false;
   document.getElementById("removerAnexoBtn").addEventListener("click", () => {

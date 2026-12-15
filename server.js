@@ -42,7 +42,7 @@ setInterval(() => {
 }, 60000).unref();
 
 // Aceita pedidos com JSON, até 200 KB para suportar histórico.
-app.use(express.json({ limit: "200kb" }));
+app.use(express.json({ limit: "2mb" }));
 
 // Serve os ficheiros da pasta "public" (index.html, style.css, app.js).
 app.use(express.static(path.join(__dirname, "public")));
@@ -75,7 +75,10 @@ function validarPedidoDeChat(req, res) {
     return null;
   }
 
-  return { mensagem: mensagem.trim(), historico };
+  const anexos = typeof req.body?.anexos === "string" ? req.body.anexos.trim().slice(0, 150000) : "";
+  const mensagemFinal = anexos ? `${anexos}\n\nPedido do utilizador:\n${mensagem.trim()}` : mensagem.trim();
+
+  return { mensagem: mensagemFinal, historico };
 }
 
 // Rota de healthcheck para monitorização em produção
