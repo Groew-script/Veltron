@@ -12,15 +12,72 @@ const btnTema = document.getElementById("btn-tema");
 const CHAVE_HISTORICO = "assistente:conversa";
 const CHAVE_TEMA = "veltron:tema";
 let MENSAGEM_INICIAL = "Olá! Sou o Veltron. Em que posso ajudar?";
-let historico = [];
+const CHAVE_CONVERSAS = "veltron:conversas";
+const CHAVE_CONFIG = "veltron:config";
+const TITULO_PADRAO = "Nova conversa";
 
+// ——— Configurações simples (guardadas no navegador) ———
+let config = { enterEnvia: true, tamanhoTexto: "medio" };
 try {
-  const guardado = localStorage.getItem(CHAVE_HISTORICO);
-  if (guardado) {
-    const parsed = JSON.parse(guardado);
-    if (Array.isArray(parsed)) historico = parsed.filter(m => m && typeof m.texto === "string" && ["utilizador", "assistente"].includes(m.papel));
+  const guardada = JSON.parse(localStorage.getItem(CHAVE_CONFIG) || "{}");
+  if (typeof guardada.enterEnvia === "boolean") config.enterEnvia = guardada.enterEnvia;
+  if (["pequeno", "medio", "grande"].includes(guardada.tamanhoTexto)) config.tamanhoTexto = guardada.tamanhoTexto;
+} catch {}
+function guardarConfig() {
+  try { localStorage.setItem(CHAVE_CONFIG, JSON.stringify(config)); } catch {}
+  document.documentElement.setAttribute("data-texto", config.tamanhoTexto);
+}
+document.documentElement.setAttribute("data-texto", config.tamanhoTexto);
+
+// ——— Conversas: cada conversa tem id, título, mensagens e data da última atividade ———
+let conversas = [];
+let conversaAtual = null;
+let historico = []; // aponta sempre para as mensagens da conversa atual
+
+function criarConversa() {
+  return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), titulo: TITULO_PADRAO, mensagens: [], atualizada: Date.now() };
+}
+function mensagensValidas(lista) {
+  return Array.isArray(lista) ? lista.filter(m => m && typeof m.texto === "string" && ["utilizador", "assistente"].includes(m.papel)) : [];
+}
+try {
+  const lidas = JSON.parse(localStorage.getItem(CHAVE_CONVERSAS) || "[]");
+  if (Array.isArray(lidas)) {
+    conversas = lidas
+      .filter(c => c && typeof c.id === "string")
+      .map(c => ({ id: c.id, titulo: String(c.titulo || TITULO_PADRAO), mensagens: mensagensValidas(c.mensagens), atualizada: Number(c.atualizada) || 0 }));
   }
-} catch { historico = []; }
+} catch { conversas = []; }
+
+// Se existir a conversa da versão antiga, passa a ser a primeira da lista.
+try {
+  const antiga = mensagensValidas(JSON.parse(localStorage.getItem(CHAVE_HISTORICO) || "[]"));
+  if (conversas.length === 0 && antiga.length > 0) {
+    const c = criarConversa();
+    c.mensagens = antiga;
+    c.titulo = antiga[0].texto.slice(0, 40); // o título é a primeira pergunta
+    conversas.push(c);
+  }
+} catch {}
+
+// Ao abrir a página, começamos numa conversa nova e vazia (as outras ficam em "Conversas").
+conversaAtual = criarConversa();
+historico = conversaAtual.mensagens;
+
+function guardarConversas() {
+  // Só entra na lista depois de ter pelo menos uma mensagem.
+  if (conversaAtual.mensagens.length > 0 && !conversas.includes(conversaAtual)) conversas.push(conversaAtual);
+  if (conversaAtual.titulo === TITULO_PADRAO && conversaAtual.mensagens[0]) {
+    conversaAtual.titulo = conversaAtual.mensagens[0].texto.slice(0, 40);
+  }
+  conversaAtual.atualizada = Date.now();
+  conversaAtual.mensagens = conversaAtual.mensagens.slice(-100);
+  historico = conversaAtual.mensagens;
+  // Guardamos só as 30 conversas mais recentes para não encher o navegador.
+  conversas.sort((a, b) => b.atualizada - a.atualizada);
+  conversas = conversas.slice(0, 30);
+  try { localStorage.setItem(CHAVE_CONVERSAS, JSON.stringify(conversas)); localStorage.removeItem(CHAVE_HISTORICO); } catch {}
+}
 
 function aplicarTema(tema) {
   const valido = tema === "claro" ? "claro" : "escuro";
@@ -30,7 +87,7 @@ function aplicarTema(tema) {
 }
 try { aplicarTema(localStorage.getItem(CHAVE_TEMA) || "escuro"); } catch { aplicarTema("escuro"); }
 toggleTema.addEventListener("change", () => aplicarTema(toggleTema.checked ? "claro" : "escuro"));
-btnTema.addEventListener("click", () => aplicarTema(document.documentElement.dataset.tema === "escuro" ? "claro" : "escuro"));
+btnTema?.addEventListener("click", () => aplicarTema(document.documentElement.dataset.tema === "escuro" ? "claro" : "escuro"));
 
 async function carregarInfo() {
   try {
@@ -130,33 +187,69 @@ async function enviarMensagem(textoOpcional) {
     }
     if (!balaoResposta && textoAcumulado) { aviso.remove(); adicionarMensagem(textoAcumulado.trim(), "assistente"); }
     historico.push({ papel: "utilizador", texto }, { papel: "assistente", texto: textoAcumulado.trim() });
-    try { localStorage.setItem(CHAVE_HISTORICO, JSON.stringify(historico.slice(-100))); } catch {}
+    guardarConversas();
   } catch (erro) {
     aviso.remove(); adicionarMensagem(erro.message || "Erro na ligação.", "erro");
   } finally { definirOcupado(false); }
 }
 
-carregarInfo();
-historico.forEach(m => adicionarMensagem(m.texto, m.papel));
-if (historico.length === 0) adicionarMensagem(MENSAGEM_INICIAL, "assistente");
-botaoNova.addEventListener("click", () => {
-  if (confirm("Apagar a conversa atual?")) {
-    historico = []; localStorage.removeItem(CHAVE_HISTORICO); listaDeMensagens.innerHTML = "";
-    sugestoes.classList.remove("oculto"); adicionarMensagem(MENSAGEM_INICIAL, "assistente"); caixa.focus();
+// Desenha no ecrã a conversa que está aberta.
+function mostrarConversaAtual() {
+  listaDeMensagens.innerHTML = "";
+  if (historico.length === 0) {
+    adicionarMensagem(MENSAGEM_INICIAL, "assistente");
+    sugestoes.classList.remove("oculto");
+  } else {
+    historico.forEach(m => adicionarMensagem(m.texto, m.papel));
+    sugestoes.classList.add("oculto");
   }
-});
+}
+function novaConversa() {
+  if (caixa.disabled) return false; // está a responder, espera
+  if (conversaAtual.mensagens.length > 0) {
+    conversaAtual = criarConversa();
+    historico = conversaAtual.mensagens;
+  }
+  mostrarConversaAtual();
+  caixa.focus();
+  return true;
+}
+function abrirConversa(id) {
+  if (caixa.disabled) return false;
+  const alvo = conversas.find(c => c.id === id);
+  if (!alvo) return false;
+  conversaAtual = alvo;
+  historico = alvo.mensagens;
+  mostrarConversaAtual();
+  return true;
+}
+function apagarConversa(id) {
+  if (caixa.disabled) return false;
+  conversas = conversas.filter(c => c.id !== id);
+  if (conversaAtual.id === id) { conversaAtual = criarConversa(); historico = conversaAtual.mensagens; mostrarConversaAtual(); }
+  try { localStorage.setItem(CHAVE_CONVERSAS, JSON.stringify(conversas)); } catch {}
+  return true;
+}
+function apagarTodasAsConversas() {
+  if (caixa.disabled) return false;
+  conversas = [];
+  conversaAtual = criarConversa(); historico = conversaAtual.mensagens;
+  try { localStorage.removeItem(CHAVE_CONVERSAS); localStorage.removeItem(CHAVE_HISTORICO); } catch {}
+  mostrarConversaAtual();
+  return true;
+}
+
+carregarInfo();
+mostrarConversaAtual();
+botaoNova.addEventListener("click", () => { novaConversa(); fecharSidebar(); window.Veltron?.fecharPainel?.(); });
 formulario.addEventListener("submit", e => { e.preventDefault(); enviarMensagem(); });
-caixa.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviarMensagem(); } });
+caixa.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && (config.enterEnvia || e.ctrlKey)) { e.preventDefault(); enviarMensagem(); } });
 caixa.addEventListener("input", () => { caixa.style.height = "auto"; caixa.style.height = `${Math.min(caixa.scrollHeight, 180)}px`; atualizarContador(); });
 sugestoes.querySelectorAll("[data-texto]").forEach(btn => btn.addEventListener("click", () => enviarMensagem(btn.dataset.texto)));
 document.getElementById("atalhoBtn").addEventListener("click", () => { sugestoes.classList.toggle("oculto"); });
 document.getElementById("anexarBtn").addEventListener("click", () => { alert("O envio de ficheiros ainda não está disponível nesta versão do Veltron."); });
-document.getElementById("premiumInfo").addEventListener("click", () => { alert("As funcionalidades Premium estarão disponíveis numa atualização futura."); });
+document.getElementById("premiumInfo")?.addEventListener("click", () => { alert("As funcionalidades Premium estarão disponíveis numa atualização futura."); });
 document.getElementById("maisOpcoes").addEventListener("click", () => { alert("Veltron · Assistente pessoal\nVersão atual"); });
-document.querySelectorAll(".menu-item[data-acao]").forEach(btn => btn.addEventListener("click", () => {
-  const nomes = { conversas: "O histórico atual fica guardado neste navegador. O gestor de várias conversas ainda não está disponível.", lembretes: "A área de lembretes será disponibilizada numa atualização futura.", anotacoes: "A área de anotações será disponibilizada numa atualização futura.", configuracoes: "As configurações disponíveis nesta versão incluem a alternância de tema." };
-  alert(nomes[btn.dataset.acao]);
-}));
 
 const sidebar = document.getElementById("sidebar"); const overlay = document.getElementById("sidebarOverlay");
 function fecharSidebar() { sidebar.classList.remove("aberta"); overlay.classList.remove("visivel"); }
@@ -175,3 +268,13 @@ if (ReconhecimentoVoz) {
     reconhecimento.onend = () => microfone.classList.remove("selecionado"); reconhecimento.start();
   });
 } else { microfone.hidden = true; }
+
+// Funções que o menu lateral (menu.js) pode usar.
+window.Veltron = {
+  listarConversas: () => conversas.filter(c => c.mensagens.length > 0).sort((a, b) => b.atualizada - a.atualizada),
+  idAtual: () => conversaAtual.id,
+  novaConversa, abrirConversa, apagarConversa, apagarTodasAsConversas,
+  config: () => config, guardarConfig, aplicarTema,
+  fecharSidebar,
+  chaveTema: CHAVE_TEMA,
+};

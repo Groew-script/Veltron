@@ -110,6 +110,19 @@
   </div>
 
   <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <!-- Painel que abre quando carregas num item do menu lateral -->
+  <div class="painel-fundo" id="painelFundo" hidden>
+    <section class="painel" role="dialog" aria-modal="true" aria-labelledby="painelTitulo">
+      <header class="painel__topo">
+        <h2 id="painelTitulo"></h2>
+        <button class="icon-button" id="painelFechar" type="button" aria-label="Fechar">×</button>
+      </header>
+      <div class="painel__corpo" id="painelCorpo"></div>
+    </section>
+  </div>
+  <div class="avisos" id="avisos" aria-live="polite"></div>
   <script src="app.js"></script>
+  <script src="menu.js"></script>
 </body>
 </html>

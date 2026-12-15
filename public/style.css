@@ -913,3 +913,107 @@ button, input, textarea {
     font-size: 12px;
   }
 }
+/* =========================================================
+   Painéis do menu lateral (Conversas, Lembretes, Anotações, Configurações)
+   ========================================================= */
+.painel-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(3px);
+}
+.painel-fundo[hidden] { display: none; }
+
+.painel {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: min(640px, 100%);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+  font-family: var(--font);
+}
+.painel__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.painel__topo h2 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.painel__corpo { padding: 14px 16px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+
+.painel__vazio { color: var(--text-tertiary); font-size: 13.5px; text-align: center; padding: 24px 8px; margin: 0; }
+.painel__acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.painel__linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.painel input[type="text"],
+.painel input[type="datetime-local"],
+.painel textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 11px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+}
+.painel textarea { width: 100%; min-height: 200px; resize: vertical; line-height: 1.55; }
+.painel input:focus, .painel textarea:focus { outline: none; border-color: var(--accent); }
+
+.painel .btn-ghost.perigo:hover { border-color: var(--danger); color: var(--danger); background: transparent; }
+.painel .btn-ghost.principal { border-color: var(--accent); color: var(--accent-hover); }
+
+.item-lista {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.item-lista--atual { border-color: var(--accent); }
+.item-lista__texto { flex: 1; min-width: 0; text-align: left; background: none; border: none; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+.item-lista__titulo { display: block; font-size: 13.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-lista__sub { display: block; font-size: 12px; color: var(--text-tertiary); margin-top: 2px; }
+.item-lista--feito .item-lista__titulo { text-decoration: line-through; opacity: 0.55; }
+.item-lista--atrasado .item-lista__sub { color: var(--danger); }
+.item-lista input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; }
+
+.opcao-config { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 13.5px; }
+.opcao-config small { display: block; color: var(--text-tertiary); font-size: 12px; margin-top: 2px; }
+.segmento { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); overflow: hidden; }
+.segmento button { background: transparent; border: none; color: var(--text-secondary); padding: 6px 11px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.segmento button.ativo { background: var(--accent-muted); color: var(--accent-hover); }
+.painel__titulo-secao { margin: 8px 0 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-tertiary); }
+
+/* Avisos curtos no canto (lembretes e confirmações) */
+.avisos { position: fixed; right: 16px; bottom: 16px; z-index: 70; display: flex; flex-direction: column; gap: 8px; max-width: min(360px, calc(100vw - 32px)); }
+.aviso {
+  background: var(--bg-elevated);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  color: var(--text);
+  padding: 11px 14px;
+  font-size: 13.5px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.aviso button { margin-left: auto; background: none; border: none; color: var(--text-tertiary); cursor: pointer; font-size: 16px; line-height: 1; }
+
+/* Tamanho do texto das mensagens (Configurações) */
+[data-texto="pequeno"] .mensagem { font-size: 13px; }
+[data-texto="grande"] .mensagem { font-size: 16.5px; }

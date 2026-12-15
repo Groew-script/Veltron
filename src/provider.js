@@ -58,6 +58,40 @@ function traduzirErroDaApi(statusHttp, corpo) {
   );
 }
 
+// Se o modelo principal estiver sobrecarregado (503), cheio (429) ou não existir (404),
+// o Veltron tenta estes, por ordem. Assim não ficas parado por causa de um modelo só.
+const MODELOS_DE_RESERVA = ["gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
+
+function listaDeModelos(opcoes) {
+  const bruto = opcoes.modelo ?? process.env.GEMINI_MODEL;
+  const principal =
+    (typeof bruto === "string" ? bruto.trim() : "") || "gemini-3.5-flash-lite";
+  // Se alguém forçou um modelo por "opcoes" (nos testes), usamos só esse.
+  if (opcoes.modelo) return [principal];
+  return [...new Set([principal, ...MODELOS_DE_RESERVA])];
+}
+
+// Corre a função "executar" com cada modelo até um funcionar.
+async function comModelosDeReserva(opcoes, executar) {
+  const modelos = listaDeModelos(opcoes);
+  let ultimoErro;
+  for (const modelo of modelos) {
+    try {
+      return await executar({ ...opcoes, modelo });
+    } catch (erro) {
+      ultimoErro = erro;
+      const podeTrocar =
+        erro instanceof ErroDoAssistente &&
+        [404, 429, 503].includes(erro.status) &&
+        !erro.jaEnviouTexto &&
+        !opcoes.signal?.aborted;
+      if (!podeTrocar) throw erro;
+      console.warn("Modelo " + modelo + " falhou (" + erro.status + "). A tentar o seguinte...");
+    }
+  }
+  throw ultimoErro;
+}
+
 function esperar(milliseconds) {
   return new Promise((resolver) => setTimeout(resolver, milliseconds));
 }
@@ -211,7 +245,11 @@ async function executarPedidoComTentativas(url, initBase, buscar, opcoes = {}) {
 
 // Envia a pergunta ao Gemini e devolve o texto da resposta.
 // "opcoes" serve para os testes poderem trocar a chave e o "fetch".
-async function perguntar(texto, opcoes = {}) {
+async function perguntar(texto, opcoesOriginais = {}) {
+  return comModelosDeReserva(opcoesOriginais, (opcoes) => perguntarUmModelo(texto, opcoes));
+}
+
+async function perguntarUmModelo(texto, opcoes) {
   const { url, initBase, buscar } = prepararPedidoGemini(texto, opcoes, false);
   const resposta = await executarPedidoComTentativas(url, initBase, buscar, opcoes);
 
@@ -238,7 +276,24 @@ async function perguntar(texto, opcoes = {}) {
 }
 
 // Envia a pergunta em streaming (SSE) e chama aoReceberPedaco à medida que o texto chega.
-async function perguntarEmStream(texto, aoReceberPedaco, opcoes = {}) {
+async function perguntarEmStream(texto, aoReceberPedaco, opcoesOriginais = {}) {
+  // Se já mostrámos texto ao utilizador, não podemos trocar de modelo a meio da frase.
+  let jaEnviouTexto = false;
+  const aoReceber = (pedaco) => {
+    jaEnviouTexto = true;
+    aoReceberPedaco(pedaco);
+  };
+  return comModelosDeReserva(opcoesOriginais, async (opcoes) => {
+    try {
+      return await perguntarEmStreamUmModelo(texto, aoReceber, opcoes);
+    } catch (erro) {
+      if (erro instanceof ErroDoAssistente && jaEnviouTexto) erro.jaEnviouTexto = true;
+      throw erro;
+    }
+  });
+}
+
+async function perguntarEmStreamUmModelo(texto, aoReceberPedaco, opcoes) {
   const { url, initBase, buscar } = prepararPedidoGemini(texto, opcoes, true);
   const resposta = await executarPedidoComTentativas(url, initBase, buscar, opcoes);
 
