@@ -8,6 +8,10 @@ const path = require("path");
 const express = require("express");
 const { perguntar, perguntarEmStream, ErroDoAssistente } = require("./src/provider");
 const { prepararHistorico } = require("./src/historico");
+const { PERFIS_OPERADOR } = require("./src/modos");
+const { executarScriptSistema, lerAuditoria } = require("./src/executor");
+
+const sessoesOperador = new Map(); // sessaoId -> { escopo: string[], atualizada: number }
 
 const app = express();
 const PORTA = process.env.PORT || 3000;
@@ -78,7 +82,37 @@ function validarPedidoDeChat(req, res) {
   const anexos = typeof req.body?.anexos === "string" ? req.body.anexos.trim().slice(0, 150000) : "";
   const mensagemFinal = anexos ? `${anexos}\n\nPedido do utilizador:\n${mensagem.trim()}` : mensagem.trim();
 
-  return { mensagem: mensagemFinal, historico };
+  const modo = req.body?.modo === "operador" ? "operador" : "assistente";
+  const sessaoId =
+    typeof req.body?.sessaoId === "string" && req.body.sessaoId.trim()
+      ? req.body.sessaoId.trim().slice(0, 64)
+      : req.ip;
+
+  let escopo = sessoesOperador.get(sessaoId)?.escopo ?? [];
+  if (Array.isArray(req.body?.escopo)) {
+    escopo = req.body.escopo
+      .filter((e) => typeof e === "string" && e.trim())
+      .map((e) => e.trim().slice(0, 253))
+      .slice(0, 50);
+    if (sessoesOperador.size > 200) {
+      const maisAntiga = sessoesOperador.keys().next().value;
+      sessoesOperador.delete(maisAntiga);
+    }
+    sessoesOperador.set(sessaoId, { escopo, atualizada: Date.now() });
+  }
+
+  const periciaAutorizada = req.body?.periciaAutorizada === true;
+  const confirmacaoLimpeza = req.body?.confirmacaoLimpeza === true;
+
+  return {
+    mensagem: mensagemFinal,
+    historico,
+    modo,
+    escopo,
+    sessaoId,
+    periciaAutorizada,
+    confirmacaoLimpeza,
+  };
 }
 
 // Rota de healthcheck para monitorização em produção
@@ -95,10 +129,23 @@ app.get("/api/info", (req, res) => {
 app.post("/api/chat", async (req, res) => {
   const validado = validarPedidoDeChat(req, res);
   if (!validado) return;
-  const { mensagem, historico } = validado;
+  const { mensagem, historico, modo, escopo, sessaoId, periciaAutorizada, confirmacaoLimpeza } = validado;
+  const contextoFerramenta = {
+    modo,
+    escopo,
+    perfisAtivos: modo === "operador" ? PERFIS_OPERADOR : [],
+    sessaoId,
+    periciaAutorizada,
+    confirmacaoLimpeza,
+  };
 
   try {
-    const resposta = await perguntar(mensagem, { historico });
+    const resposta = await perguntar(mensagem, {
+      historico,
+      modo,
+      periciaAutorizada,
+      contextoFerramenta,
+    });
     res.json({ resposta });
   } catch (erro) {
     if (erro instanceof ErroDoAssistente) {
@@ -114,7 +161,15 @@ app.post("/api/chat", async (req, res) => {
 app.post("/api/chat/stream", async (req, res) => {
   const validado = validarPedidoDeChat(req, res);
   if (!validado) return;
-  const { mensagem, historico } = validado;
+  const { mensagem, historico, modo, escopo, sessaoId, periciaAutorizada, confirmacaoLimpeza } = validado;
+  const contextoFerramenta = {
+    modo,
+    escopo,
+    perfisAtivos: modo === "operador" ? PERFIS_OPERADOR : [],
+    sessaoId,
+    periciaAutorizada,
+    confirmacaoLimpeza,
+  };
 
   res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
   res.setHeader("Cache-Control", "no-cache");
@@ -142,7 +197,16 @@ app.post("/api/chat/stream", async (req, res) => {
       (pedaco) => {
         enviarEvento({ pedaco });
       },
-      { signal: controlador.signal, historico }
+      {
+        signal: controlador.signal,
+        historico,
+        modo,
+        periciaAutorizada,
+        contextoFerramenta,
+        aoExecutarFerramenta: (nome, args, resultado) => {
+          enviarEvento({ ferramenta: { nome, args, resultado } });
+        },
+      }
     );
     enviarEvento({ fim: true });
   } catch (erro) {
@@ -162,6 +226,42 @@ app.post("/api/chat/stream", async (req, res) => {
       res.end();
     }
   }
+});
+
+// Execução explícita de limpeza de sistema após confirmação do utilizador na UI.
+app.post("/api/sistema/limpar", async (req, res) => {
+  if (passouDoLimite(req.ip)) {
+    return res.status(429).json({ erro: "Muitos pedidos seguidos. Espera um minuto." });
+  }
+  const script = typeof req.body?.script === "string" ? req.body.script.trim() : "";
+  const sessaoId =
+    typeof req.body?.sessaoId === "string" && req.body.sessaoId.trim()
+      ? req.body.sessaoId.trim().slice(0, 64)
+      : req.ip;
+  const periciaAutorizada = req.body?.periciaAutorizada === true;
+
+  if (!periciaAutorizada) {
+    return res.status(403).json({ erro: "Perícia / sistema local não autorizada na sessão." });
+  }
+
+  const resultado = await executarScriptSistema(
+    script,
+    { dryRun: false },
+    {
+      modo: "operador",
+      periciaAutorizada: true,
+      confirmacaoLimpeza: true,
+      sessaoId,
+    }
+  );
+  if (resultado.erro) {
+    return res.status(400).json(resultado);
+  }
+  res.json(resultado);
+});
+
+app.get("/api/auditoria", (req, res) => {
+  res.json({ registos: lerAuditoria(100) });
 });
 
 // Se o JSON vier quebrado ou grande demais, respondemos com uma mensagem simples.

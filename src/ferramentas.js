@@ -5,6 +5,12 @@
 const fs = require("fs");
 const path = require("path");
 const { guardarNota } = require("./memoria");
+const {
+  executarComando,
+  lerUrl,
+  registrarEvidencia,
+  executarScriptSistema,
+} = require("./executor");
 
 const RAIZ_PROJETO = path.resolve(process.cwd());
 const PASTAS_IGNORADAS = new Set(["node_modules", ".git"]);
@@ -112,7 +118,7 @@ const DECLARACOES_FERRAMENTAS = [
   },
 ];
 
-function executarFerramenta(nome, args = {}) {
+function executarFerramenta(nome, args = {}, contexto = {}) {
   try {
     if (nome === "listar_ficheiros") {
       return { resultado: listarFicheiros(args.pasta) };
@@ -122,6 +128,21 @@ function executarFerramenta(nome, args = {}) {
     }
     if (nome === "guardar_memoria") {
       return { resultado: guardarNota(args.texto) };
+    }
+    if (nome === "executar_comando") {
+      return executarComando(args.binario, args.args, contexto);
+    }
+    if (nome === "ler_url") {
+      return lerUrl(args.url, contexto);
+    }
+    if (nome === "registrar_evidencia") {
+      return registrarEvidencia(args, contexto);
+    }
+    if (nome === "diagnosticar_sistema") {
+      return executarScriptSistema(args.script, {}, contexto);
+    }
+    if (nome === "limpar_sistema") {
+      return executarScriptSistema(args.script, { dryRun: args.dryRun !== false }, contexto);
     }
     return { erro: `Ferramenta desconhecida: ${nome}` };
   } catch (erro) {

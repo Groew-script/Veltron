@@ -50,12 +50,16 @@
     return new Date(ms).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" });
   }
 
-  function mostrarAviso(texto) {
+  function mostrarAviso(texto, tipo = "info") {
+    if (Veltron.mostrarAviso) {
+      Veltron.mostrarAviso(texto, tipo);
+      return;
+    }
     const botaoFechar = el("button", { type: "button", "aria-label": "Fechar aviso", texto: "×" });
     const aviso = el("div", { classe: "aviso" }, [el("span", { texto }), botaoFechar]);
     botaoFechar.addEventListener("click", () => aviso.remove());
     avisos.appendChild(aviso);
-    setTimeout(() => aviso.remove(), 8000);
+    setTimeout(() => aviso.remove(), 6000);
   }
 
   // ——— Abrir e fechar o painel ———
@@ -85,6 +89,7 @@
     if (painelAberto === "conversas") desenharConversas();
     else if (painelAberto === "lembretes") desenharLembretes();
     else if (painelAberto === "anotacoes") desenharNotas();
+    else if (painelAberto === "auditoria") desenharAuditoria();
     else if (painelAberto === "configuracoes") desenharConfiguracoes();
   }
 
@@ -97,7 +102,7 @@
     corpo.append(
       el("div", { classe: "painel__acoes" }, [
         el("button", {
-          classe: "btn-ghost principal", type: "button", texto: "＋ Nova conversa",
+          classe: "btn-primario", type: "button", texto: "＋ Nova conversa",
           onclick: () => { Veltron.novaConversa(); fecharPainel(); },
         }),
       ])
@@ -119,10 +124,11 @@
         else mostrarAviso("Espera o Veltron acabar de responder.");
       });
       const apagar = el("button", {
-        classe: "btn-ghost perigo", type: "button", texto: "Apagar",
-        onclick: () => {
-          if (!confirm("Apagar esta conversa?")) return;
-          if (!Veltron.apagarConversa(c.id)) mostrarAviso("Espera o Veltron acabar de responder.");
+        classe: "btn-perigo", type: "button", texto: "Apagar",
+        onclick: async () => {
+          const ok = await Veltron.confirmar("Apagar conversa", `Queres apagar "${c.titulo}"?`, { textoConfirmar: "Apagar", perigo: true });
+          if (!ok) return;
+          if (!Veltron.apagarConversa(c.id)) mostrarAviso("Espera o Veltron acabar de responder.", "erro");
           desenharPainel();
         },
       });
@@ -165,7 +171,7 @@
       el("div", { classe: "painel__linha" }, [campoTexto]),
       el("div", { classe: "painel__linha" }, [
         campoData,
-        el("button", { classe: "btn-ghost principal", type: "button", texto: "Adicionar", onclick: adicionar }),
+        el("button", { classe: "btn-primario", type: "button", texto: "Adicionar", onclick: adicionar }),
       ]),
       el("small", { classe: "item-lista__sub", texto: "A data é opcional. Com data, o aviso aparece enquanto o Veltron estiver aberto no navegador." })
     );
@@ -192,7 +198,7 @@
         desenharPainel();
       });
       const apagar = el("button", {
-        classe: "btn-ghost perigo", type: "button", texto: "Apagar",
+        classe: "btn-perigo", type: "button", texto: "Apagar",
         onclick: () => {
           guardar(CHAVE_LEMBRETES, ler(CHAVE_LEMBRETES).filter((x) => x.id !== l.id));
           desenharPainel();
@@ -236,7 +242,7 @@
 
     corpo.append(
       el("div", { classe: "painel__acoes" }, [
-        el("button", { classe: "btn-ghost principal", type: "button", texto: "＋ Nova anotação", onclick: () => editarNota(null) }),
+        el("button", { classe: "btn-primario", type: "button", texto: "＋ Nova anotação", onclick: () => editarNota(null) }),
       ])
     );
 
@@ -251,9 +257,10 @@
         el("span", { classe: "item-lista__sub", texto: formatarData(n.atualizada) }),
       ]);
       const apagar = el("button", {
-        classe: "btn-ghost perigo", type: "button", texto: "Apagar",
-        onclick: () => {
-          if (!confirm("Apagar esta anotação?")) return;
+        classe: "btn-perigo", type: "button", texto: "Apagar",
+        onclick: async () => {
+          const ok = await Veltron.confirmar("Apagar anotação", `Queres apagar "${n.titulo || "Sem título"}"?`, { textoConfirmar: "Apagar", perigo: true });
+          if (!ok) return;
           guardar(CHAVE_NOTAS, ler(CHAVE_NOTAS).filter((x) => x.id !== n.id));
           desenharPainel();
         },
@@ -295,11 +302,58 @@
       el("div", { classe: "painel__linha" }, [campoTitulo]),
       campoTexto,
       el("div", { classe: "painel__acoes" }, [
-        el("button", { classe: "btn-ghost principal", type: "button", texto: "Guardar", onclick: gravar }),
+        el("button", { classe: "btn-primario", type: "button", texto: "Guardar", onclick: gravar }),
         el("button", { classe: "btn-ghost", type: "button", texto: "Voltar", onclick: desenharPainel }),
       ])
     );
     campoTitulo.focus();
+  }
+
+  // ——— Auditoria ———
+
+  async function desenharAuditoria() {
+    titulo.textContent = "Auditoria";
+    corpo.append(
+      el("div", { classe: "painel__acoes" }, [
+        el("button", { classe: "btn-primario", type: "button", texto: "Atualizar", onclick: desenharPainel }),
+      ]),
+      el("p", { classe: "painel__vazio", texto: "A carregar registos..." })
+    );
+
+    try {
+      const res = await fetch("/api/auditoria");
+      const dados = await res.json();
+      if (painelAberto !== "auditoria") return;
+      corpo.innerHTML = "";
+      corpo.append(
+        el("div", { classe: "painel__acoes" }, [
+          el("button", { classe: "btn-primario", type: "button", texto: "Atualizar", onclick: desenharPainel }),
+        ])
+      );
+      const registos = Array.isArray(dados.registos) ? dados.registos : [];
+      if (registos.length === 0) {
+        corpo.append(el("p", { classe: "painel__vazio", texto: "Sem registos de auditoria por agora." }));
+        return;
+      }
+      for (const r of registos) {
+        const alvo = r.binario || r.scriptId || r.titulo || r.url || r.tipo || "ação";
+        const estado = r.bloqueado ? "BLOQUEADO" : (typeof r.codigo === "number" ? `código ${r.codigo}` : "registado");
+        const subPartes = [r.tipo || "evento", estado];
+        if (r.quando) subPartes.push(formatarData(r.quando));
+        if (r.hash) subPartes.push("sha256:" + String(r.hash).slice(0, 12));
+        const item = el("div", { classe: "item-lista" + (r.bloqueado ? " item-lista--atrasado" : "") }, [
+          el("div", { classe: "item-lista__texto" }, [
+            el("span", { classe: "item-lista__titulo", texto: alvo }),
+            el("span", { classe: "item-lista__sub", texto: subPartes.join(" · ") }),
+          ]),
+        ]);
+        corpo.append(item);
+      }
+    } catch {
+      if (painelAberto === "auditoria") {
+        corpo.append(el("p", { classe: "painel__vazio", texto: "Não foi possível carregar a auditoria." }));
+      }
+    }
   }
 
   // ——— Configurações ———
@@ -356,17 +410,19 @@
       el("p", { classe: "painel__titulo-secao", texto: "Dados deste navegador" }),
       el("div", { classe: "painel__acoes" }, [
         el("button", {
-          classe: "btn-ghost perigo", type: "button", texto: "Apagar todas as conversas",
-          onclick: () => {
-            if (!confirm("Apagar TODAS as conversas?")) return;
+          classe: "btn-perigo", type: "button", texto: "Apagar todas as conversas",
+          onclick: async () => {
+            const ok = await Veltron.confirmar("Apagar todas as conversas", "Esta ação remove todo o histórico guardado neste navegador.", { textoConfirmar: "Apagar tudo", perigo: true });
+            if (!ok) return;
             if (Veltron.apagarTodasAsConversas()) mostrarAviso("Conversas apagadas.");
-            else mostrarAviso("Espera o Veltron acabar de responder.");
+            else mostrarAviso("Espera o Veltron acabar de responder.", "erro");
           },
         }),
         el("button", {
-          classe: "btn-ghost perigo", type: "button", texto: "Apagar lembretes e anotações",
-          onclick: () => {
-            if (!confirm("Apagar TODOS os lembretes e anotações?")) return;
+          classe: "btn-perigo", type: "button", texto: "Apagar lembretes e anotações",
+          onclick: async () => {
+            const ok = await Veltron.confirmar("Apagar lembretes e anotações", "Todos os lembretes e notas guardados neste navegador serão removidos.", { textoConfirmar: "Apagar tudo", perigo: true });
+            if (!ok) return;
             guardar(CHAVE_LEMBRETES, []);
             guardar(CHAVE_NOTAS, []);
             mostrarAviso("Lembretes e anotações apagados.");

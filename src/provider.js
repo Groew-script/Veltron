@@ -4,8 +4,9 @@
 // mudas só este ficheiro. O resto do projecto continua igual.
 
 const { montarInstrucoes } = require("./personalidade");
-const { DECLARACOES_FERRAMENTAS, executarFerramenta } = require("./ferramentas");
+const { executarFerramenta } = require("./ferramentas");
 const { formatarMemoriaParaPrompt } = require("./memoria");
+const { obterModo } = require("./modos");
 
 // Instruções que dizem à IA como ela deve se comportar.
 const INSTRUCOES_DO_SISTEMA = montarInstrucoes();
@@ -178,10 +179,28 @@ function prepararPedidoGemini(texto, opcoes = {}, stream = false) {
     encodeURIComponent(modelo) +
     sufixo;
 
-  const instrucoesBase = opcoes.instrucoes ?? INSTRUCOES_DO_SISTEMA;
+  const configModo = obterModo(opcoes.modo, {
+    periciaAutorizada: opcoes.periciaAutorizada === true,
+  });
+  const instrucoesBase = opcoes.instrucoes ?? configModo.instrucoes ?? INSTRUCOES_DO_SISTEMA;
+  const ctx = opcoes.contextoFerramenta;
+  let blocoSessao = "";
+  if (ctx) {
+    const escopoTxt =
+      Array.isArray(ctx.escopo) && ctx.escopo.length > 0
+        ? ctx.escopo.join(", ")
+        : "(nenhum alvo externo definido)";
+    blocoSessao =
+      `\n\n[ESTADO DA SESSÃO INFORMADO PELO SERVIDOR]\n` +
+      `- modo: ${ctx.modo}\n` +
+      `- escopo_autorizado: ${escopoTxt}\n` +
+      `- pericia_local_autorizada: ${ctx.periciaAutorizada === true ? "SIM (ferramentas diagnosticar_sistema e limpar_sistema estão ativas e disponíveis para usar)" : "NÃO"}\n` +
+      `- confirmacao_limpeza: ${ctx.confirmacaoLimpeza === true ? "SIM" : "NÃO"}\n`;
+  }
+
   const instrucoesCompletas = opcoes.instrucoes
     ? instrucoesBase
-    : instrucoesBase + formatarMemoriaParaPrompt();
+    : instrucoesBase + blocoSessao + formatarMemoriaParaPrompt();
 
   const corpo = {
     systemInstruction: { parts: [{ text: instrucoesCompletas }] },
@@ -189,7 +208,7 @@ function prepararPedidoGemini(texto, opcoes = {}, stream = false) {
   };
 
   if (opcoes.usarFerramentas !== false) {
-    corpo.tools = [{ functionDeclarations: DECLARACOES_FERRAMENTAS }];
+    corpo.tools = [{ functionDeclarations: configModo.tools }];
   }
 
   const initBase = {
@@ -201,7 +220,7 @@ function prepararPedidoGemini(texto, opcoes = {}, stream = false) {
     body: JSON.stringify(corpo),
   };
 
-  return { url, initBase, buscar, corpo };
+  return { url, initBase, buscar, corpo, maxPassos: configModo.maxPassos };
 }
 
 async function executarPedidoComTentativas(url, initBase, buscar, opcoes = {}) {
@@ -263,10 +282,9 @@ async function perguntar(texto, opcoesOriginais = {}) {
 }
 
 async function perguntarUmModelo(texto, opcoes) {
-  const { url, initBase, buscar, corpo } = prepararPedidoGemini(texto, opcoes, false);
-  const MAX_PASSOS = 5;
+  const { url, initBase, buscar, corpo, maxPassos } = prepararPedidoGemini(texto, opcoes, false);
 
-  for (let passo = 0; passo < MAX_PASSOS; passo++) {
+  for (let passo = 0; passo < maxPassos; passo++) {
     const initAtual =
       passo === 0 ? initBase : { ...initBase, body: JSON.stringify(corpo) };
     const resposta = await executarPedidoComTentativas(url, initAtual, buscar, opcoes);
@@ -286,12 +304,18 @@ async function perguntarUmModelo(texto, opcoes) {
 
     if (chamadas.length > 0 && opcoes.usarFerramentas !== false) {
       corpo.contents.push(dados.candidates[0].content);
-      const respostas = chamadas.map((p) => ({
-        functionResponse: {
-          name: p.functionCall.name,
-          response: executarFerramenta(p.functionCall.name, p.functionCall.args),
-        },
-      }));
+      const respostas = await Promise.all(
+        chamadas.map(async (p) => ({
+          functionResponse: {
+            name: p.functionCall.name,
+            response: await executarFerramenta(
+              p.functionCall.name,
+              p.functionCall.args,
+              opcoes.contextoFerramenta
+            ),
+          },
+        }))
+      );
       corpo.contents.push({ role: "user", parts: respostas });
       continue;
     }
@@ -333,10 +357,10 @@ async function perguntarEmStream(texto, aoReceberPedaco, opcoesOriginais = {}) {
 }
 
 async function perguntarEmStreamUmModelo(texto, aoReceberPedaco, opcoes) {
-  const { url, initBase, buscar, corpo } = prepararPedidoGemini(texto, opcoes, true);
+  const { url, initBase, buscar, corpo, maxPassos } = prepararPedidoGemini(texto, opcoes, true);
   let textoCompleto = "";
 
-  for (let passo = 0; passo < 5; passo++) {
+  for (let passo = 0; passo < maxPassos; passo++) {
     const init = { ...initBase, body: JSON.stringify(corpo) };
     const resposta = await executarPedidoComTentativas(url, init, buscar, opcoes);
 
@@ -408,12 +432,22 @@ async function perguntarEmStreamUmModelo(texto, aoReceberPedaco, opcoes) {
 
     if (chamadas.length > 0 && opcoes.usarFerramentas !== false) {
       corpo.contents.push({ role: "model", parts: partesModelo });
-      const respostas = chamadas.map((p) => ({
-        functionResponse: {
-          name: p.functionCall.name,
-          response: executarFerramenta(p.functionCall.name, p.functionCall.args),
-        },
-      }));
+      const respostas = await Promise.all(
+        chamadas.map(async (p) => {
+          const resultado = await executarFerramenta(
+            p.functionCall.name,
+            p.functionCall.args,
+            opcoes.contextoFerramenta
+          );
+          opcoes.aoExecutarFerramenta?.(p.functionCall.name, p.functionCall.args, resultado);
+          return {
+            functionResponse: {
+              name: p.functionCall.name,
+              response: resultado,
+            },
+          };
+        })
+      );
       corpo.contents.push({ role: "user", parts: respostas });
       continue;
     }

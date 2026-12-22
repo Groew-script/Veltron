@@ -3,9 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#07090f">
+  <meta name="theme-color" content="#0A0A0A">
   <meta name="description" content="Veltron — o teu assistente pessoal sempre pronto para ajudar.">
   <title>Veltron — Assistente pessoal</title>
+  <script>
+    (function () {
+      var raiz = document.documentElement;
+      var salvo = null;
+      try { salvo = localStorage.getItem("veltron:tema"); } catch (e) {}
+      var prefereClaro = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+      var tema = salvo === "claro" || salvo === "escuro" ? salvo : (prefereClaro ? "claro" : "escuro");
+      raiz.dataset.tema = tema;
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -48,6 +58,11 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
           </span> Anotações
         </button>
+        <button class="menu-item" type="button" data-acao="auditoria">
+          <span class="menu-item__icone" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+          </span> Auditoria
+        </button>
         <button class="menu-item" type="button" data-acao="configuracoes">
           <span class="menu-item__icone" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -56,12 +71,29 @@
       </nav>
 
       <div class="sidebar__rodape">
+        <div class="modo-wrap">
+          <div class="tema-toggle-wrap">
+            <span class="tema-label">Modo</span>
+            <div class="segmento" id="modoSegmento" role="group" aria-label="Modo de operação">
+              <button type="button" data-modo="assistente" class="ativo" aria-pressed="true">Assistente</button>
+              <button type="button" data-modo="operador" aria-pressed="false">Operador</button>
+            </div>
+          </div>
+          <div id="operadorConfig" class="operador-config" hidden>
+            <input type="text" id="escopoInput" class="operador-config__input" placeholder="Escopo (ex.: exemplo.com, 10.0.0.5)" aria-label="Escopo autorizado">
+            <div class="operador-config__check">
+              <span>Perícia / sistema local</span>
+              <button type="button" id="periciaToggle" class="switch" aria-pressed="false" aria-label="Ativar perícia e sistema local">
+                <span class="switch__trilho"></span>
+              </button>
+            </div>
+          </div>
+        </div>
         <div class="tema-toggle-wrap">
           <span class="tema-label">Tema</span>
-          <label class="switch" for="toggle-tema" aria-label="Alternar tema claro/escuro">
-            <input type="checkbox" id="toggle-tema">
+          <button type="button" id="toggle-tema" class="switch" aria-pressed="false" aria-label="Alternar tema claro/escuro">
             <span class="switch__trilho"></span>
-          </label>
+          </button>
         </div>
       </div>
     </aside>
@@ -85,18 +117,24 @@
       <section id="mensagens" class="chat__mensagens" aria-live="polite" aria-label="Conversa"></section>
 
       <div id="sugestoes" class="sugestoes" aria-label="Sugestões de conversa">
-        <button class="sugestao-chip" data-texto="Explica-me o que é uma API" type="button">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg> Explica-me o que é uma API
-        </button>
-        <button class="sugestao-chip" data-texto="Ajuda-me a estudar JavaScript" type="button">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg> Ajuda-me a estudar JavaScript
-        </button>
-        <button class="sugestao-chip" data-texto="Sugere um plano de produtividade" type="button">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Plano de produtividade
-        </button>
-        <button class="sugestao-chip" data-texto="Resume as últimas notícias de tecnologia" type="button">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg> Notícias de tech
-        </button>
+        <div class="empty-state">
+          <h2 class="empty-state__titulo">Como posso ajudar hoje?</h2>
+          <p class="empty-state__sub">Analisa código, revê arquitetura, audita segurança ou organiza o teu trabalho.</p>
+        </div>
+        <div class="sugestoes__lista">
+          <button class="sugestao-chip" data-texto="Analisa os ficheiros deste projeto e aponta melhorias de arquitetura" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg> Rever arquitetura do projeto
+          </button>
+          <button class="sugestao-chip" data-texto="Ajuda-me a depurar um erro ou gargalo de desempenho em Node.js" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg> Depurar erro em Node.js
+          </button>
+          <button class="sugestao-chip" data-texto="Verifica boas práticas de segurança e headers HTTP numa API Express" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg> Auditar segurança da API
+          </button>
+          <button class="sugestao-chip" data-texto="Estrutura um plano de estudo técnico para Engenharia Informática" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Plano de estudo técnico
+          </button>
+        </div>
       </div>
 
       <footer class="chat__rodape">
@@ -135,9 +173,21 @@
     <section class="painel" role="dialog" aria-modal="true" aria-labelledby="painelTitulo">
       <header class="painel__topo">
         <h2 id="painelTitulo"></h2>
-        <button class="icon-button" id="painelFechar" type="button" aria-label="Fechar">×</button>
+        <button class="icon-button" id="painelFechar" type="button" aria-label="Fechar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
       </header>
       <div class="painel__corpo" id="painelCorpo"></div>
+    </section>
+  </div>
+  <div class="painel-fundo" id="confirmFundo" hidden>
+    <section class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitulo" aria-describedby="confirmTexto">
+      <h2 id="confirmTitulo" class="confirm-dialog__titulo">Confirmar ação</h2>
+      <p id="confirmTexto" class="confirm-dialog__texto"></p>
+      <div class="confirm-dialog__acoes">
+        <button type="button" class="btn-ghost" id="confirmCancelar">Cancelar</button>
+        <button type="button" class="btn-primario" id="confirmOk">Confirmar</button>
+      </div>
     </section>
   </div>
   <div class="avisos" id="avisos" aria-live="polite"></div>

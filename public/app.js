@@ -15,6 +15,33 @@ let MENSAGEM_INICIAL = "Olá! Sou o Veltron. Em que posso ajudar?";
 const CHAVE_CONVERSAS = "veltron:conversas";
 const CHAVE_CONFIG = "veltron:config";
 const TITULO_PADRAO = "Nova conversa";
+const SESSAO_ID = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+let modoAtual = "assistente";
+const modoSegmento = document.getElementById("modoSegmento");
+const operadorConfig = document.getElementById("operadorConfig");
+const escopoInput = document.getElementById("escopoInput");
+const periciaToggle = document.getElementById("periciaToggle");
+
+modoSegmento?.querySelectorAll("button[data-modo]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    modoAtual = btn.dataset.modo === "operador" ? "operador" : "assistente";
+    modoSegmento.querySelectorAll("button[data-modo]").forEach((b) => {
+      const ativo = b.dataset.modo === modoAtual;
+      b.classList.toggle("ativo", ativo);
+      b.setAttribute("aria-pressed", ativo ? "true" : "false");
+    });
+    if (operadorConfig) operadorConfig.hidden = modoAtual !== "operador";
+  });
+});
+
+function obterEscopoLista() {
+  if (!escopoInput || modoAtual !== "operador") return [];
+  return escopoInput.value
+    .split(/[,\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 50);
+}
 
 // ——— Configurações simples (guardadas no navegador) ———
 let config = { enterEnvia: true, tamanhoTexto: "medio" };
@@ -79,15 +106,39 @@ function guardarConversas() {
   try { localStorage.setItem(CHAVE_CONVERSAS, JSON.stringify(conversas)); localStorage.removeItem(CHAVE_HISTORICO); } catch {}
 }
 
+function atualizarMetaTema() {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta) return;
+  const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+  if (bg) meta.setAttribute("content", bg);
+}
+
 function aplicarTema(tema) {
   const valido = tema === "claro" ? "claro" : "escuro";
-  document.documentElement.setAttribute("data-tema", valido);
-  toggleTema.checked = valido === "claro";
+  document.documentElement.dataset.tema = valido;
+  if (toggleTema) {
+    toggleTema.setAttribute("aria-pressed", valido === "claro" ? "true" : "false");
+  }
   try { localStorage.setItem(CHAVE_TEMA, valido); } catch {}
+  atualizarMetaTema();
 }
-try { aplicarTema(localStorage.getItem(CHAVE_TEMA) || "escuro"); } catch { aplicarTema("escuro"); }
-toggleTema.addEventListener("change", () => aplicarTema(toggleTema.checked ? "claro" : "escuro"));
-btnTema?.addEventListener("click", () => aplicarTema(document.documentElement.dataset.tema === "escuro" ? "claro" : "escuro"));
+
+(function inicializarTema() {
+  const raiz = document.documentElement;
+  let salvo = null;
+  try { salvo = localStorage.getItem(CHAVE_TEMA); } catch {}
+  const prefereClaro = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+  const tema = salvo === "claro" || salvo === "escuro" ? salvo : (prefereClaro ? "claro" : "escuro");
+  raiz.dataset.tema = tema;
+  aplicarTema(tema);
+})();
+
+toggleTema?.addEventListener("click", () => {
+  aplicarTema(document.documentElement.dataset.tema === "escuro" ? "claro" : "escuro");
+});
+btnTema?.addEventListener("click", () => {
+  aplicarTema(document.documentElement.dataset.tema === "escuro" ? "claro" : "escuro");
+});
 
 async function carregarInfo() {
   try {
@@ -136,7 +187,7 @@ function formatarMarkdown(texto) {
     .replace(/^#{1,3}\s+(.+)$/gm, "<strong>$1</strong>")
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/\*([^*\n]+?)\*/g, "<em>$1</em>")
-    .replace(/`([^`\n]+?)`/g, "<code style=\"background:rgba(255,255,255,0.1);padding:1px 5px;border-radius:4px;font-size:0.9em;\">$1</code>")
+    .replace(/`([^`\n]+?)`/g, '<code class="inline-code">$1</code>')
     .replace(/\n/g, "<br>");
 }
 function adicionarMensagem(texto, tipo) {
@@ -173,6 +224,149 @@ function adicionarIndicadorPensando() {
   linha.append(avatar, balao); listaDeMensagens.appendChild(linha); listaDeMensagens.scrollTop = listaDeMensagens.scrollHeight;
   return linha;
 }
+function adicionarFindingCard(dados, referencia) {
+  const sev = ["critical", "high", "medium", "low", "info"].includes(dados.severidade) ? dados.severidade : "info";
+  const rotulosSev = { critical: "Crítica", high: "Alta", medium: "Média", low: "Baixa", info: "Info" };
+  const rotulosEstado = { confirmado: "Confirmado", hipotese: "Hipótese", informativo: "Informativo" };
+
+  const card = document.createElement("article");
+  card.className = "finding-card";
+  card.dataset.sev = sev;
+
+  const bar = document.createElement("div");
+  bar.className = "finding-card__bar";
+  bar.setAttribute("aria-hidden", "true");
+
+  const head = document.createElement("header");
+  head.className = "finding-card__head";
+  const h3 = document.createElement("h3");
+  h3.textContent = dados.titulo || "Achado";
+  const badge = document.createElement("span");
+  badge.className = `sev-badge sev-badge--${sev}`;
+  badge.textContent = dados.cvss ? `${rotulosSev[sev]} · ${dados.cvss}` : rotulosSev[sev];
+  head.append(h3, badge);
+
+  const meta = document.createElement("p");
+  meta.className = "finding-card__meta";
+  meta.append("Fonte: ");
+  const codeFonte = document.createElement("code");
+  codeFonte.textContent = dados.fonte || "local";
+  meta.appendChild(codeFonte);
+
+  const ev = document.createElement("pre");
+  ev.className = "finding-card__ev";
+  ev.textContent = dados.evidencia || "";
+
+  const foot = document.createElement("footer");
+  foot.className = "finding-card__foot";
+  const dataCurta = dados.quando ? dados.quando.slice(0, 19).replace("T", " ") : "";
+  const hashCurto = dados.hash ? dados.hash.slice(0, 12) : "";
+  foot.textContent = `${rotulosEstado[dados.estado] || "Informativo"}${dataCurta ? " · " + dataCurta : ""}${hashCurto ? " · sha256:" + hashCurto : ""}`;
+
+  card.append(bar, head, meta, ev, foot);
+
+  const wrap = document.createElement("div");
+  wrap.className = "mensagem-linha mensagem-linha--tool";
+  wrap.appendChild(card);
+  if (referencia && referencia.parentNode === listaDeMensagens) {
+    listaDeMensagens.insertBefore(wrap, referencia);
+  } else {
+    listaDeMensagens.appendChild(wrap);
+  }
+  listaDeMensagens.scrollTop = listaDeMensagens.scrollHeight;
+}
+
+function adicionarToolCard({ nome, args, resultado }, referencia) {
+  if (nome === "registrar_evidencia" && resultado && !resultado.erro) {
+    adicionarFindingCard(resultado, referencia);
+    return;
+  }
+  const temErro = Boolean(resultado?.erro);
+  const card = document.createElement("article");
+  card.className = `tool-card ${temErro ? "tool-card--failed" : "tool-card--ok"}`;
+
+  const head = document.createElement("header");
+  head.className = "tool-card__head";
+  const state = document.createElement("span");
+  state.className = "tool-card__state";
+  state.setAttribute("aria-hidden", "true");
+  const bin = document.createElement("code");
+  bin.className = "tool-card__bin";
+  bin.textContent = nome;
+  const status = document.createElement("span");
+  status.className = "tool-card__status";
+  status.textContent = temErro ? "erro" : "concluído";
+  head.append(state, bin, status);
+
+  const cmd = document.createElement("div");
+  cmd.className = "tool-card__cmd";
+  const cmdCode = document.createElement("code");
+  cmdCode.textContent = JSON.stringify(args || {});
+  cmd.appendChild(cmdCode);
+
+  const out = document.createElement("pre");
+  out.className = "tool-card__out";
+  out.textContent = JSON.stringify(resultado, null, 2);
+
+  card.append(head, cmd, out);
+
+  if (
+    nome === "limpar_sistema" &&
+    args?.script &&
+    (resultado?.requerConfirmacao || (resultado?.dryRun === true && !temErro))
+  ) {
+    const acoes = document.createElement("div");
+    acoes.className = "tool-card__acoes";
+    const btnConfirmar = document.createElement("button");
+    btnConfirmar.type = "button";
+    btnConfirmar.className = "btn-confirmar-limpeza";
+    btnConfirmar.textContent = `Confirmar e limpar (${args.script})`;
+    btnConfirmar.addEventListener("click", async () => {
+      btnConfirmar.disabled = true;
+      btnConfirmar.textContent = "A limpar...";
+      try {
+        const res = await fetch("/api/sistema/limpar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            script: args.script,
+            sessaoId: SESSAO_ID,
+            periciaAutorizada: true,
+          }),
+        });
+        const dados = await res.json();
+        if (!res.ok || dados.erro) {
+          card.className = "tool-card tool-card--failed";
+          status.textContent = "erro";
+          out.textContent = JSON.stringify(dados, null, 2);
+          btnConfirmar.textContent = "Falhou";
+        } else {
+          card.className = "tool-card tool-card--ok";
+          status.textContent = "limpeza concluída";
+          out.textContent = JSON.stringify(dados, null, 2);
+          acoes.remove();
+        }
+      } catch (e) {
+        btnConfirmar.disabled = false;
+        btnConfirmar.textContent = `Confirmar e limpar (${args.script})`;
+        out.textContent = `Erro na ligação: ${e.message}`;
+      }
+    });
+    acoes.appendChild(btnConfirmar);
+    card.appendChild(acoes);
+  }
+
+  const wrap = document.createElement("div");
+  wrap.className = "mensagem-linha mensagem-linha--tool";
+  wrap.appendChild(card);
+  if (referencia && referencia.parentNode === listaDeMensagens) {
+    listaDeMensagens.insertBefore(wrap, referencia);
+  } else {
+    listaDeMensagens.appendChild(wrap);
+  }
+  listaDeMensagens.scrollTop = listaDeMensagens.scrollHeight;
+}
+
 function atualizarContador() { contador.textContent = `${caixa.value.length} / 2000`; }
 function definirOcupado(ocupado) { caixa.disabled = ocupado; botao.disabled = ocupado; botaoNova.disabled = ocupado; if (!ocupado) caixa.focus(); }
 async function enviarMensagem(textoOpcional) {
@@ -187,7 +381,19 @@ async function enviarMensagem(textoOpcional) {
   anexosContexto = "";
   if (typeof anexosBarra !== "undefined") { anexosBarra.innerHTML = ""; anexosBarra.hidden = true; }
   try {
-    const resposta = await fetch("/api/chat/stream", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mensagem: texto, anexos: anexosParaEnviar, historico: historico.slice(-20) }) });
+    const resposta = await fetch("/api/chat/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mensagem: texto,
+        anexos: anexosParaEnviar,
+        historico: historico.slice(-20),
+        modo: modoAtual,
+        escopo: obterEscopoLista(),
+        sessaoId: SESSAO_ID,
+        periciaAutorizada: modoAtual === "operador" && periciaToggle?.getAttribute("aria-pressed") === "true",
+      }),
+    });
     if (!resposta.ok) {
       const dados = await resposta.json().catch(() => ({})); aviso.remove(); adicionarMensagem(dados.erro || "Algo correu mal.", "erro"); return;
     }
@@ -199,6 +405,9 @@ async function enviarMensagem(textoOpcional) {
       for (const linha of linhas) {
         const limpa = linha.trim(); if (!limpa.startsWith("data:")) continue;
         const evento = JSON.parse(limpa.slice(5).trim()); if (evento.erro) throw new Error(evento.erro);
+        if (evento.ferramenta) {
+          adicionarToolCard(evento.ferramenta, aviso);
+        }
         if (evento.pedaco) {
           textoAcumulado += evento.pedaco;
           if (!balaoResposta) { aviso.remove(); linhaResposta = adicionarMensagem("", "assistente"); balaoResposta = linhaResposta.querySelector(".mensagem"); }
@@ -218,7 +427,6 @@ async function enviarMensagem(textoOpcional) {
 function mostrarConversaAtual() {
   listaDeMensagens.innerHTML = "";
   if (historico.length === 0) {
-    adicionarMensagem(MENSAGEM_INICIAL, "assistente");
     sugestoes.classList.remove("oculto");
   } else {
     historico.forEach(m => adicionarMensagem(m.texto, m.papel));
@@ -362,23 +570,17 @@ async function extrairTextoZip(arrayBuffer, nomeZip, limiteRestante) {
 const anexarMenu = document.createElement("div");
 anexarMenu.className = "anexar-menu";
 anexarMenu.hidden = true;
-anexarMenu.style.cssText = "position:fixed;z-index:1200;min-width:210px;padding:6px;border-radius:12px;background:var(--fundo-painel, #151923);border:1px solid rgba(255,255,255,0.12);box-shadow:0 12px 32px rgba(0,0,0,0.45);backdrop-filter:blur(12px);display:flex;flex-direction:column;gap:4px;opacity:0;transform:translateY(6px) scale(0.97);transition:opacity 0.16s ease, transform 0.16s ease;";
 anexarMenu.innerHTML = `
-  <button id="btnEscolherFicheiros" type="button" style="display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:none;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13.5px;cursor:pointer;text-align:left;">
+  <button id="btnEscolherFicheiros" class="anexar-menu__item" type="button">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
     Selecionar ficheiros
   </button>
-  <button id="btnEscolherPasta" type="button" style="display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:none;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13.5px;cursor:pointer;text-align:left;">
+  <button id="btnEscolherPasta" class="anexar-menu__item" type="button">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
     Selecionar pasta
   </button>
 `;
 document.body.appendChild(anexarMenu);
-
-anexarMenu.querySelectorAll("button").forEach(b => {
-  b.addEventListener("mouseenter", () => { b.style.background = "rgba(255,255,255,0.08)"; });
-  b.addEventListener("mouseleave", () => { b.style.background = "transparent"; });
-});
 
 function abrirAnexarMenu() {
   const btn = document.getElementById("anexarBtn");
@@ -470,10 +672,10 @@ function mostrarAnexoChip(titulo, ehPasta) {
     ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>`
     : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>`;
   anexosBarra.innerHTML = `
-    <span style="display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);font-size:13px;max-width:100%;">
+    <span class="anexo-chip">
       ${icone}
-      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px;">${titulo.replace(/</g, "&lt;")}</span>
-      <button type="button" id="removerAnexoBtn" aria-label="Remover anexo" style="border:none;background:transparent;color:inherit;cursor:pointer;font-size:15px;line-height:1;padding:0 2px;opacity:0.75;">&times;</button>
+      <span class="anexo-chip__nome">${titulo.replace(/</g, "&lt;")}</span>
+      <button type="button" id="removerAnexoBtn" class="anexo-chip__remover" aria-label="Remover anexo">&times;</button>
     </span>`;
   anexosBarra.hidden = false;
   document.getElementById("removerAnexoBtn").addEventListener("click", () => {
@@ -489,7 +691,80 @@ document.getElementById("anexarBtn").addEventListener("click", () => {
   if (anexarMenu.hidden) abrirAnexarMenu();
   else fecharAnexarMenu();
 });
-document.getElementById("premiumInfo")?.addEventListener("click", () => { alert("As funcionalidades Premium estarão disponíveis numa atualização futura."); });
+periciaToggle?.addEventListener("click", () => {
+  const ativo = periciaToggle.getAttribute("aria-pressed") === "true";
+  periciaToggle.setAttribute("aria-pressed", ativo ? "false" : "true");
+});
+
+function confirmarAcao(titulo, mensagem, opcoes = {}) {
+  const fundo = document.getElementById("confirmFundo");
+  const elTitulo = document.getElementById("confirmTitulo");
+  const elTexto = document.getElementById("confirmTexto");
+  const btnOk = document.getElementById("confirmOk");
+  const btnCancelar = document.getElementById("confirmCancelar");
+  if (!fundo || !elTitulo || !elTexto || !btnOk || !btnCancelar) {
+    return Promise.resolve(false);
+  }
+
+  elTitulo.textContent = titulo || "Confirmar ação";
+  elTexto.textContent = mensagem || "";
+  btnOk.textContent = opcoes.textoConfirmar || "Confirmar";
+  btnOk.className = opcoes.perigo ? "btn-perigo btn-perigo--solido" : "btn-primario";
+  fundo.hidden = false;
+  btnCancelar.focus();
+
+  return new Promise((resolver) => {
+    function fechar(valor) {
+      fundo.hidden = true;
+      btnOk.removeEventListener("click", aoOk);
+      btnCancelar.removeEventListener("click", aoCancelar);
+      fundo.removeEventListener("click", aoFundo);
+      document.removeEventListener("keydown", aoEsc);
+      resolver(valor);
+    }
+    function aoOk() { fechar(true); }
+    function aoCancelar() { fechar(false); }
+    function aoFundo(e) { if (e.target === fundo) fechar(false); }
+    function aoEsc(e) { if (e.key === "Escape") fechar(false); }
+
+    btnOk.addEventListener("click", aoOk);
+    btnCancelar.addEventListener("click", aoCancelar);
+    fundo.addEventListener("click", aoFundo);
+    document.addEventListener("keydown", aoEsc);
+  });
+}
+
+function mostrarAviso(texto, tipo = "info") {
+  const avisos = document.getElementById("avisos");
+  if (!avisos) return;
+  const aviso = document.createElement("div");
+  aviso.className = tipo === "erro" ? "aviso aviso--erro" : "aviso";
+
+  const icone = document.createElement("span");
+  icone.className = "aviso__icone";
+  icone.setAttribute("aria-hidden", "true");
+  icone.innerHTML = tipo === "erro"
+    ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>'
+    : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>';
+
+  const msg = document.createElement("span");
+  msg.textContent = texto;
+
+  const btnFechar = document.createElement("button");
+  btnFechar.type = "button";
+  btnFechar.setAttribute("aria-label", "Fechar aviso");
+  btnFechar.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+  btnFechar.addEventListener("click", () => aviso.remove());
+
+  aviso.append(icone, msg, btnFechar);
+  avisos.appendChild(aviso);
+  setTimeout(() => aviso.remove(), 6000);
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !anexarMenu.hidden) fecharAnexarMenu();
+});
+
 document.getElementById("maisOpcoes").addEventListener("click", () => {
   const fundo = document.getElementById("painelFundo");
   const titulo = document.getElementById("painelTitulo");
@@ -498,19 +773,20 @@ document.getElementById("maisOpcoes").addEventListener("click", () => {
 
   titulo.textContent = "Sobre o Veltron";
   corpo.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:12px;line-height:1.5;">
-      <p><strong>Veltron</strong> é o teu assistente pessoal inteligente, pensado para conversar de forma natural e ajudar no dia a dia.</p>
-      <p><strong>Ano de criação:</strong> 2026<br><strong>Criador:</strong> Equipa Veltron</p>
-      <div>
-        <strong>O que posso fazer por ti:</strong>
-        <ul style="margin:6px 0 0 18px;display:flex;flex-direction:column;gap:4px;">
-          <li>Responder a perguntas e explicar temas complexos de forma simples</li>
-          <li>Ajudar a estudar, programar e rever textos</li>
-          <li>Organizar ideias, planos de produtividade e resumos</li>
-          <li>Guardar lembretes, anotações e histórico de conversas no navegador</li>
-          <li>Receber mensagens por voz através do microfone</li>
-        </ul>
-      </div>
+    <div class="sobre-hero">
+      <div class="logo" aria-hidden="true">V</div>
+      <p class="sobre-hero__desc"><strong>Veltron</strong> é o teu assistente técnico e operacional, com modo Assistente para o dia a dia e modo Operador para análise, auditoria e diagnóstico.</p>
+    </div>
+    <div class="sobre-meta">
+      <span>Versão 2.0</span>
+      <span>Ano 2026</span>
+      <span>Equipa Veltron</span>
+    </div>
+    <div class="sobre-grid">
+      <div class="sobre-item"><strong>Código & Arquitetura</strong>Lê ficheiros do projeto, explica módulos e revê alterações com segurança.</div>
+      <div class="sobre-item"><strong>Modo Operador</strong>Execução controlada por allowlist, escopo no servidor e trilha de auditoria.</div>
+      <div class="sobre-item"><strong>Diagnóstico Windows</strong>Verificação somente leitura e limpeza segura com simulação prévia.</div>
+      <div class="sobre-item"><strong>Privacidade Local</strong>Conversas, lembretes e anotações guardados localmente no navegador.</div>
     </div>
   `;
   fundo.hidden = false;
@@ -529,7 +805,7 @@ if (ReconhecimentoVoz) {
     const reconhecimento = new ReconhecimentoVoz(); reconhecimento.lang = "pt-PT"; reconhecimento.interimResults = false;
     microfone.classList.add("selecionado");
     reconhecimento.onresult = e => { caixa.value = `${caixa.value} ${e.results[0][0].transcript}`.trim(); caixa.dispatchEvent(new Event("input")); };
-    reconhecimento.onerror = () => alert("Não foi possível reconhecer a voz. Verifica a permissão do microfone.");
+    reconhecimento.onerror = () => mostrarAviso("Não foi possível reconhecer a voz. Verifica a permissão do microfone.", "erro");
     reconhecimento.onend = () => microfone.classList.remove("selecionado"); reconhecimento.start();
   });
 } else { microfone.hidden = true; }
@@ -541,5 +817,7 @@ window.Veltron = {
   novaConversa, abrirConversa, apagarConversa, apagarTodasAsConversas,
   config: () => config, guardarConfig, aplicarTema,
   fecharSidebar,
+  confirmar: confirmarAcao,
+  mostrarAviso,
   chaveTema: CHAVE_TEMA,
 };
