@@ -21,7 +21,7 @@
 
 1. Aceda à secção **Releases** do repositório no GitHub e descarregue o instalador `Veltron Setup.exe` (ou o executável portable).
 2. Instale e abra o **Veltron**.
-3. Na primeira execução, insira a sua chave da API do Google Gemini (`GEMINI_API_KEY`) quando solicitada — ela é cifrada com o cofre do sistema operativo (`safeStorage`) e guardada localmente em `userData/chave.bin`.
+3. Na primeira execução, insira a sua chave da API do Google Gemini (`GEMINI_API_KEY`) quando solicitada — ela é cifrada com o cofre do sistema operativo (`safeStorage`) e guardada localmente em `userData/chave.bin` (pode atualizá-la ou removê-la a qualquer momento em **Configurações**).
 4. Atalho global no Windows: `Alt+Space` para mostrar/ocultar a janela; fechar no `X` minimiza para a bandeja do sistema (tray).
 
 ---
@@ -52,7 +52,7 @@
 
 ### Modos disponíveis
 - **Assistente** (Web e Desktop): conversa, memória local e leitura segura (restrita a `estudo/` na Web; projeto no Desktop).
-- **Operador** (apenas Desktop): investigação em fases, escopo selado no servidor, allowlist de binários via `execFile`, proteção SSRF em `ler_url`, registo de evidências com hash SHA-256 no rail lateral e estado persistido pelo código em `userData/investigacoes/<id>.json`.
+- **Operador** (apenas Desktop): investigação em fases, escopo selado no servidor, allowlist de binários via `execFile`, proteção SSRF em `ler_url`, registo de evidências com hash SHA-256 no rail lateral (com exportação de relatório em `.md`) e estado persistido pelo código em `userData/investigacoes/<id>.json`.
 - **Perícia / Perfil Sistema Windows** (apenas Desktop, mediante token de sessão): scripts PowerShell fixos em `scripts/sistema/` com saída JSON (`disco`, `processos`, `arranque`, `tarefas`, `servicos`, `dispositivos`) e limpeza com `-DryRun` obrigatório + confirmação explícita (`limpar_temp`, `caches_navegador`, `lixeira`).
 
 ---
@@ -79,7 +79,7 @@ O módulo [src/voz.js](src/voz.js) suporta voz 100% offline no Desktop (sem envi
 
 ```text
 veltron/
-├── electron/             # Casca desktop (main.js, preload.js, icon.png)
+├── electron/             # Casca desktop (main.js, preload.js, setup.html, setup-preload.js, icon.png)
 ├── estudo/               # Sandbox de leitura exclusiva da versão Web
 ├── public/               # Interface (index.html, style.css, app.js, menu.js)
 ├── scripts/
@@ -94,7 +94,8 @@ veltron/
 │   ├── modos.js          # Configuração dos modos por capacidades
 │   ├── personalidade.js  # Carregamento dos prompts
 │   ├── prompts/          # veltron-assistente.md e veltron-operador.md
-│   └── provider.js       # Comunicação, streaming e tool calling async com Gemini
+│   ├── provider.js       # Comunicação, streaming e tool calling async com Gemini
+│   └── voz.js            # Voz offline (Porcupine, whisper.cpp, Piper + barge-in)
 ├── test/                 # Testes automatizados (node --test)
 ├── server.js             # Servidor Express (127.0.0.1) e endpoints da API
 └── package.json          # Dependências, scripts e configuração electron-builder
