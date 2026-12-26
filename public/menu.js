@@ -431,6 +431,55 @@
       ]),
       el("small", { classe: "item-lista__sub", texto: "Tudo fica guardado só neste navegador. Se limpares os dados do navegador, perdes isto." })
     );
+
+    if (window.veltron?.isDesktop && window.veltron?.atualizarChave) {
+      const inputChave = el("input", {
+        type: "password",
+        placeholder: "Nova GEMINI_API_KEY (AIza...)",
+        autocomplete: "off",
+        "aria-label": "Nova chave API do Gemini",
+      });
+      const formChave = el("form", {
+        classe: "form-painel",
+        onsubmit: async (e) => {
+          e.preventDefault();
+          const valor = inputChave.value.trim();
+          if (!valor) return;
+          const res = await window.veltron.atualizarChave(valor);
+          if (res?.ok) {
+            inputChave.value = "";
+            mostrarAviso("Chave API atualizada no cofre seguro.");
+          } else {
+            mostrarAviso(res?.erro || "Não foi possível guardar a chave.", "erro");
+          }
+        },
+      }, [
+        inputChave,
+        el("button", { classe: "btn-primario", type: "submit", texto: "Guardar chave" }),
+      ]);
+
+      corpo.append(
+        el("p", { classe: "painel__titulo-secao", texto: "Cofre de Chave API (Desktop)" }),
+        formChave,
+        el("div", { classe: "painel__acoes" }, [
+          el("button", {
+            classe: "btn-perigo",
+            type: "button",
+            texto: "Remover chave do cofre",
+            onclick: async () => {
+              const ok = await Veltron.confirmar(
+                "Remover chave do cofre",
+                "A chave cifrada (chave.bin) será apagada e será pedida novamente ao reiniciar o Veltron.",
+                { textoConfirmar: "Remover", perigo: true }
+              );
+              if (!ok) return;
+              await window.veltron.removerChave();
+              mostrarAviso("Chave removida do cofre.");
+            },
+          }),
+        ])
+      );
+    }
   }
 
   // ——— Ligações ———

@@ -24,6 +24,8 @@ const periciaToggle = document.getElementById("periciaToggle");
 const evidenceRail = document.getElementById("evidenceRail");
 const evidenceRailLista = document.getElementById("evidenceRailLista");
 const evidenceCount = document.getElementById("evidenceCount");
+const exportarEvidenciasBtn = document.getElementById("exportarEvidenciasBtn");
+let achadosSessao = [];
 
 document.body.classList.toggle("is-desktop", Boolean(window.veltron?.isDesktop));
 
@@ -325,6 +327,7 @@ function adicionarFindingCard(dados, referencia) {
     listaDeMensagens.appendChild(wrap);
   }
   listaDeMensagens.scrollTop = listaDeMensagens.scrollHeight;
+  achadosSessao.push(dados);
   if (evidenceRailLista) {
     evidenceRailLista.appendChild(card.cloneNode(true));
     if (evidenceCount) evidenceCount.textContent = String(evidenceRailLista.children.length);
@@ -422,6 +425,7 @@ function adicionarToolCard({ nome, args, resultado }, referencia) {
     listaDeMensagens.appendChild(wrap);
   }
   listaDeMensagens.scrollTop = listaDeMensagens.scrollHeight;
+  achadosSessao.push(dados);
   if (evidenceRailLista) {
     evidenceRailLista.appendChild(card.cloneNode(true));
     if (evidenceCount) evidenceCount.textContent = String(evidenceRailLista.children.length);
@@ -503,6 +507,7 @@ function novaConversa() {
     historico = conversaAtual.mensagens;
   }
   mostrarConversaAtual();
+  achadosSessao = [];
   if (evidenceRailLista) evidenceRailLista.innerHTML = "";
   if (evidenceCount) evidenceCount.textContent = "0";
   if (evidenceRail) evidenceRail.hidden = true;
@@ -537,6 +542,36 @@ function apagarTodasAsConversas() {
 
 carregarInfo();
 mostrarConversaAtual();
+exportarEvidenciasBtn?.addEventListener("click", () => {
+  if (achadosSessao.length === 0) return;
+  const escopo = obterEscopoLista();
+  const linhas = [
+    "# Relatório de Evidências — Veltron",
+    "",
+    `- **Data:** ${new Date().toISOString()}`,
+    `- **Escopo:** ${escopo.length ? escopo.join(", ") : "(não definido)"}`,
+    `- **Total de achados:** ${achadosSessao.length}`,
+    "",
+  ];
+  achadosSessao.forEach((a, i) => {
+    linhas.push(`## ${i + 1}. ${a.titulo || "Achado"}`);
+    linhas.push(`- **Severidade:** ${a.severidade || "info"}${a.cvss ? ` (CVSS ${a.cvss})` : ""}`);
+    linhas.push(`- **Estado:** ${a.estado || "informativo"}`);
+    linhas.push(`- **Fonte:** \`${a.fonte || "local"}\``);
+    if (a.hash) linhas.push(`- **SHA-256:** \`${a.hash}\``);
+    if (a.quando) linhas.push(`- **Registado em:** ${a.quando}`);
+    linhas.push("", "```", a.evidencia || "", "```", "");
+  });
+
+  const blob = new Blob([linhas.join("\n")], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `veltron-relatorio-${Date.now()}.md`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
 botaoNova.addEventListener("click", () => { novaConversa(); fecharSidebar(); window.Veltron?.fecharPainel?.(); });
 formulario.addEventListener("submit", e => { e.preventDefault(); enviarMensagem(); });
 caixa.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && (config.enterEnvia || e.ctrlKey)) { e.preventDefault(); enviarMensagem(); } });

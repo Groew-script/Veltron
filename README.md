@@ -65,7 +65,13 @@ npm run dist
 
 Os pacotes (`NSIS` e `portable`) são gerados na pasta `dist/`. O ficheiro `.env` é excluído automaticamente do empacotamento.
 
-> **Aviso sobre Windows SmartScreen:** Enquanto o executável não for assinado com um certificado de assinatura de código (Code Signing), o Windows SmartScreen exibirá um aviso de editor desconhecido na primeira execução.
+> **Aviso sobre Windows SmartScreen:** Enquanto o executável não for assinado com um certificado de assinatura de código (Code Signing), o Windows SmartScreen exibirá um aviso de editor desconhecido na primeira execução. Por esse mesmo motivo, a atualização automática (`electron-updater` — Fase 8) permanece adiada e **não está instalada** até existir certificado de assinatura.
+
+### Voz Offline (Desktop — Fase 7)
+O módulo [src/voz.js](src/voz.js) suporta voz 100% offline no Desktop (sem enviar áudio para a nuvem) quando os binários e modelos (~200 MB) são colocados em `userData/voz/` ou `voz/`:
+- **Wake word:** ficheiro `.ppn` (Porcupine)
+- **STT (fala → texto):** `whisper-cli.exe` / `main.exe` + modelo `ggml-*.bin` (`whisper.cpp`)
+- **TTS (texto → fala) com barge-in:** `piper.exe` + modelo `.onnx` (`AbortSignal` para interromper a fala)
 
 ---
 

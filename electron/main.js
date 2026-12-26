@@ -13,6 +13,7 @@ const {
   nativeImage,
 } = require("electron");
 const cofre = require("../src/cofre");
+const { diagnosticarVozOffline } = require("../src/voz");
 
 const CORES_TEMA = {
   escuro: { color: "#0A0A0A", symbolColor: "#F5F5F5" },
@@ -208,6 +209,25 @@ ipcMain.on("veltron:tema", (_evento, tema) => {
 });
 
 ipcMain.handle("veltron:versao", () => app.getVersion());
+ipcMain.handle("veltron:voz-estado", () => diagnosticarVozOffline());
+
+ipcMain.handle("veltron:atualizar-chave", (_evento, chaveBruta) => {
+  try {
+    const chave = typeof chaveBruta === "string" ? chaveBruta.trim() : "";
+    if (!chave) return { erro: "Insere uma chave válida." };
+    cofre.guardarChave(chave);
+    process.env.GEMINI_API_KEY = chave;
+    return { ok: true };
+  } catch (erro) {
+    return { erro: erro.message || "Falha ao guardar chave." };
+  }
+});
+
+ipcMain.handle("veltron:remover-chave", () => {
+  const ok = cofre.removerChave();
+  delete process.env.GEMINI_API_KEY;
+  return { ok };
+});
 
 function pedirChaveInicial() {
   return new Promise((resolve, reject) => {

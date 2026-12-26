@@ -12,4 +12,7 @@ contextBridge.exposeInMainWorld("veltron", {
     }
   },
   versao: () => ipcRenderer.invoke("veltron:versao"),
+  vozEstado: () => ipcRenderer.invoke("veltron:voz-estado"),
+  atualizarChave: (chave) => ipcRenderer.invoke("veltron:atualizar-chave", chave),
+  removerChave: () => ipcRenderer.invoke("veltron:remover-chave"),
 });
