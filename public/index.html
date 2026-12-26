@@ -3,7 +3,6 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0A0A0A">
   <meta name="description" content="Veltron — o teu assistente pessoal sempre pronto para ajudar.">
   <title>Veltron — Assistente pessoal</title>
   <script>
@@ -16,9 +15,6 @@
       raiz.dataset.tema = tema;
     })();
   </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -99,6 +95,9 @@
     </aside>
 
     <main class="main-content">
+      <div class="titlebar" aria-hidden="true">
+        <span class="titlebar__titulo">VELTRON</span>
+      </div>
       <header class="chat-header">
         <div class="header-info">
           <div class="header-info__simbolo" aria-hidden="true">
@@ -114,30 +113,32 @@
         </button>
       </header>
 
-      <section id="mensagens" class="chat__mensagens" aria-live="polite" aria-label="Conversa"></section>
+      <div class="workspace-split">
+        <div class="workspace-chat">
+          <section id="mensagens" class="chat__mensagens" aria-live="polite" aria-label="Conversa"></section>
 
-      <div id="sugestoes" class="sugestoes" aria-label="Sugestões de conversa">
-        <div class="empty-state">
-          <h2 class="empty-state__titulo">Como posso ajudar hoje?</h2>
-          <p class="empty-state__sub">Analisa código, revê arquitetura, audita segurança ou organiza o teu trabalho.</p>
-        </div>
-        <div class="sugestoes__lista">
-          <button class="sugestao-chip" data-texto="Analisa os ficheiros deste projeto e aponta melhorias de arquitetura" type="button">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg> Rever arquitetura do projeto
-          </button>
-          <button class="sugestao-chip" data-texto="Ajuda-me a depurar um erro ou gargalo de desempenho em Node.js" type="button">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg> Depurar erro em Node.js
-          </button>
-          <button class="sugestao-chip" data-texto="Verifica boas práticas de segurança e headers HTTP numa API Express" type="button">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg> Auditar segurança da API
-          </button>
-          <button class="sugestao-chip" data-texto="Estrutura um plano de estudo técnico para Engenharia Informática" type="button">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Plano de estudo técnico
-          </button>
-        </div>
-      </div>
+          <div id="sugestoes" class="sugestoes" aria-label="Sugestões de conversa">
+            <div class="empty-state">
+              <h2 class="empty-state__titulo">Como posso ajudar hoje?</h2>
+              <p class="empty-state__sub">Analisa código, revê arquitetura, audita segurança ou organiza o teu trabalho.</p>
+            </div>
+            <div class="sugestoes__lista">
+              <button class="sugestao-chip" data-texto="Analisa os ficheiros da pasta de estudo e aponta melhorias de arquitetura" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg> Rever arquitetura do projeto
+              </button>
+              <button class="sugestao-chip" data-texto="Ajuda-me a depurar um erro ou gargalo de desempenho em Node.js" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg> Depurar erro em Node.js
+              </button>
+              <button class="sugestao-chip" data-texto="Verifica boas práticas de segurança e headers HTTP numa API Express" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg> Auditar segurança da API
+              </button>
+              <button class="sugestao-chip" data-texto="Estrutura um plano de estudo técnico para Engenharia Informática" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Plano de estudo técnico
+              </button>
+            </div>
+          </div>
 
-      <footer class="chat__rodape">
+          <footer class="chat__rodape">
         <form id="formulario" class="chat__formulario">
           <div class="formulario__ferramentas">
             <button class="composer-tool" id="anexarBtn" type="button" aria-label="Anexar ficheiro" title="Anexar ficheiro">
@@ -162,7 +163,16 @@
           <span id="contador">0 / 2000</span>
         </div>
         <p class="aviso-legal">Veltron pode cometer erros. Considera sempre verificar a informação importante.</p>
-      </footer>
+          </footer>
+        </div>
+        <aside id="evidenceRail" class="evidence-rail" aria-label="Evidências e achados" hidden>
+          <header class="evidence-rail__topo">
+            <strong>Evidências</strong>
+            <span id="evidenceCount" class="evidence-rail__count">0</span>
+          </header>
+          <div id="evidenceRailLista" class="evidence-rail__lista"></div>
+        </aside>
+      </div>
     </main>
   </div>
 

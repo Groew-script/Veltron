@@ -9,7 +9,9 @@ const express = require("express");
 const { perguntar, perguntarEmStream, ErroDoAssistente } = require("./src/provider");
 const { prepararHistorico } = require("./src/historico");
 const { PERFIS_OPERADOR } = require("./src/modos");
-const { executarScriptSistema, lerAuditoria } = require("./src/executor");
+const { obterCapacidades } = require("./src/capacidades");
+
+const CAPACIDADES = obterCapacidades();
 
 const sessoesOperador = new Map(); // sessaoId -> { escopo: string[], atualizada: number }
 
@@ -82,27 +84,31 @@ function validarPedidoDeChat(req, res) {
   const anexos = typeof req.body?.anexos === "string" ? req.body.anexos.trim().slice(0, 150000) : "";
   const mensagemFinal = anexos ? `${anexos}\n\nPedido do utilizador:\n${mensagem.trim()}` : mensagem.trim();
 
-  const modo = req.body?.modo === "operador" ? "operador" : "assistente";
+  const modo =
+    CAPACIDADES.modos.includes(req.body?.modo) ? req.body.modo : "assistente";
   const sessaoId =
     typeof req.body?.sessaoId === "string" && req.body.sessaoId.trim()
       ? req.body.sessaoId.trim().slice(0, 64)
       : req.ip;
 
-  let escopo = sessoesOperador.get(sessaoId)?.escopo ?? [];
-  if (Array.isArray(req.body?.escopo)) {
-    escopo = req.body.escopo
-      .filter((e) => typeof e === "string" && e.trim())
-      .map((e) => e.trim().slice(0, 253))
-      .slice(0, 50);
-    if (sessoesOperador.size > 200) {
-      const maisAntiga = sessoesOperador.keys().next().value;
-      sessoesOperador.delete(maisAntiga);
+  let escopo = [];
+  if (CAPACIDADES.execucao) {
+    escopo = sessoesOperador.get(sessaoId)?.escopo ?? [];
+    if (Array.isArray(req.body?.escopo)) {
+      escopo = req.body.escopo
+        .filter((e) => typeof e === "string" && e.trim())
+        .map((e) => e.trim().slice(0, 253))
+        .slice(0, 50);
+      if (sessoesOperador.size > 200) {
+        const maisAntiga = sessoesOperador.keys().next().value;
+        sessoesOperador.delete(maisAntiga);
+      }
+      sessoesOperador.set(sessaoId, { escopo, atualizada: Date.now() });
     }
-    sessoesOperador.set(sessaoId, { escopo, atualizada: Date.now() });
   }
 
-  const periciaAutorizada = req.body?.periciaAutorizada === true;
-  const confirmacaoLimpeza = req.body?.confirmacaoLimpeza === true;
+  const periciaAutorizada = CAPACIDADES.pericia && req.body?.periciaAutorizada === true;
+  const confirmacaoLimpeza = CAPACIDADES.execucao && req.body?.confirmacaoLimpeza === true;
 
   return {
     mensagem: mensagemFinal,
@@ -122,7 +128,11 @@ app.get("/health", (req, res) => {
 
 // Rota para obter informações públicas sobre a assistente
 app.get("/api/info", (req, res) => {
-  res.json({ nome: "Veltron" });
+  res.json({
+    nome: "Veltron",
+    desktop: CAPACIDADES.desktop,
+    modos: CAPACIDADES.modos,
+  });
 });
 
 // A página chama esta rota quando o utilizador envia uma mensagem.
@@ -137,6 +147,8 @@ app.post("/api/chat", async (req, res) => {
     sessaoId,
     periciaAutorizada,
     confirmacaoLimpeza,
+    capacidades: CAPACIDADES,
+    raizLeitura: CAPACIDADES.leituraRaiz,
   };
 
   try {
@@ -144,6 +156,7 @@ app.post("/api/chat", async (req, res) => {
       historico,
       modo,
       periciaAutorizada,
+      capacidades: CAPACIDADES,
       contextoFerramenta,
     });
     res.json({ resposta });
@@ -169,6 +182,8 @@ app.post("/api/chat/stream", async (req, res) => {
     sessaoId,
     periciaAutorizada,
     confirmacaoLimpeza,
+    capacidades: CAPACIDADES,
+    raizLeitura: CAPACIDADES.leituraRaiz,
   };
 
   res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
@@ -202,6 +217,7 @@ app.post("/api/chat/stream", async (req, res) => {
         historico,
         modo,
         periciaAutorizada,
+        capacidades: CAPACIDADES,
         contextoFerramenta,
         aoExecutarFerramenta: (nome, args, resultado) => {
           enviarEvento({ ferramenta: { nome, args, resultado } });
@@ -233,6 +249,9 @@ app.post("/api/sistema/limpar", async (req, res) => {
   if (passouDoLimite(req.ip)) {
     return res.status(429).json({ erro: "Muitos pedidos seguidos. Espera um minuto." });
   }
+  if (!CAPACIDADES.execucao) {
+    return res.status(403).json({ erro: "Funcionalidade disponível apenas na versão Desktop." });
+  }
   const script = typeof req.body?.script === "string" ? req.body.script.trim() : "";
   const sessaoId =
     typeof req.body?.sessaoId === "string" && req.body.sessaoId.trim()
@@ -244,6 +263,7 @@ app.post("/api/sistema/limpar", async (req, res) => {
     return res.status(403).json({ erro: "Perícia / sistema local não autorizada na sessão." });
   }
 
+  const { executarScriptSistema } = require("./src/executor");
   const resultado = await executarScriptSistema(
     script,
     { dryRun: false },
@@ -261,7 +281,23 @@ app.post("/api/sistema/limpar", async (req, res) => {
 });
 
 app.get("/api/auditoria", (req, res) => {
+  if (!CAPACIDADES.execucao) {
+    return res.json({ registos: [] });
+  }
+  const { lerAuditoria } = require("./src/executor");
   res.json({ registos: lerAuditoria(100) });
+});
+
+app.get("/api/investigacao/:sessaoId", (req, res) => {
+  if (!CAPACIDADES.execucao) {
+    return res.status(403).json({ erro: "Funcionalidade disponível apenas na versão Desktop." });
+  }
+  const { lerInvestigacao } = require("./src/executor");
+  const estado = lerInvestigacao(req.params.sessaoId);
+  if (!estado) {
+    return res.status(404).json({ erro: "Investigação não encontrada." });
+  }
+  res.json(estado);
 });
 
 // Se o JSON vier quebrado ou grande demais, respondemos com uma mensagem simples.

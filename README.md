@@ -1,42 +1,71 @@
 # Veltron
 
-> **Versão Beta (v2.0.0-beta)** — Este projeto encontra-se em desenvolvimento ativo. Algumas funcionalidades podem sofrer alterações, melhorias visuais ou ajustes de comportamento ao longo das próximas atualizações.
-
-**Veltron** é um assistente pessoal inteligente construído em JavaScript (Node.js + Express no backend e HTML/CSS/JS puro no frontend), integrado com a **API do Google Gemini** para processamento de linguagem natural com respostas em tempo real.
+> **Versão Beta (v2.0.0-beta)** — Assistente de segurança, engenharia e estudo estilo bancada de trabalho, com versão **Desktop (Electron)** e versão **Web local de estudo**.
 
 ---
 
-## O que o Veltron faz
+## As duas versões
 
-### Conversação & Inteligência Artificial
-- **Streaming em tempo real:** As respostas são exibidas palavra a palavra à medida que são geradas pelo modelo, incluindo cards de execução (`.tool-card`) e cards de achado (`.finding-card`).
-- **Sugestões rápidas (Empty State):** Chips iniciais orientados a arquitetura, depuração em Node.js, segurança de APIs e estudo técnico.
-- **Feedback nas respostas:** Botões de avaliação (*Gostei* / *Não gostei*) e cópia rápida em cada resposta do assistente.
-- **Ditado por voz:** Reconhecimento de voz integrado no navegador (`SpeechRecognition`) para enviar mensagens falando ao microfone.
+| | Web (Estudo) | Desktop (Electron) |
+|---|---|---|
+| **Como usar** | `git clone` → `cd veltron` → `npm start` → `http://localhost:3000` | `Veltron Setup.exe` (ou `npm run desktop`) |
+| **Modos** | Apenas **Assistente** + leitura restrita à pasta `estudo/` | **Assistente** + **Operador** + **Perícia / Sistema Windows** |
+| **Chave API** | Própria do utilizador no ficheiro `.env` | Cifrada localmente via `safeStorage` (DPAPI) |
+| **Execução local** | Nunca (sem acesso a `executor.js` nem scripts `.ps1`) | Sim, com allowlist, escopo no servidor, confirmação e auditoria |
 
-### Modo Dual (Assistente / Operador) & Perfil Sistema Windows
-- **Alternância explícita por clique:** O utilizador escolhe entre **Modo Assistente** (conversa, programação, leitura do projeto) e **Modo Operador** (análise técnica, OSINT, auditoria e perícia/diagnóstico local).
-- **Escopo e Executor Seguro (`src/executor.js`):** Execução via `execFile` com allowlist estrita de binários, validação de argumentos, verificação de escopo no servidor, proteção SSRF em `ler_url` e registo de evidências com hash SHA-256.
-- **Diagnóstico e Limpeza Windows (`scripts/sistema/`):** Scripts PowerShell fixos com saída JSON para diagnóstico somente leitura (`disco`, `processos`, `arranque`, `tarefas`, `servicos`, `dispositivos`) e limpeza segura (`limpar_temp`, `caches_navegador`, `lixeira`) com simulação obrigatória (`-DryRun`) e confirmação explícita na interface (`POST /api/sistema/limpar`).
-- **Trilha de Auditoria (`logs/audit.jsonl`):** Registo de comandos, scripts, URLs e evidências consultável diretamente no painel **Auditoria** (`GET /api/auditoria`).
+> **Aviso (Web):** Inicie sempre o servidor a partir da pasta raiz do projeto (`cd veltron && npm start`), pois `process.cwd()` define a raiz da pasta `estudo/`.
 
-### Acesso a Ficheiros e Pastas de Projeto
-- **Menu flutuante no botão `+`:** Permite selecionar **ficheiros individuais** ou uma **pasta inteira de projeto**.
-- **Leitura de contexto:** O Veltron lê automaticamente o conteúdo dos ficheiros de código e texto selecionados (ignorando pastas pesadas como `node_modules/` e `.git/`) e envia esse contexto junto com o teu pedido, permitindo analisar código, explicar ficheiros e ajudar no desenvolvimento.
+---
 
-### Produtividade no Navegador (100% Local)
-Tudo é guardado localmente no `localStorage` do navegador, sem necessidade de base de dados externa:
-- **Conversas:** Histórico completo de conversas, com possibilidade de criar novas conversas, alternar entre elas e gerir o histórico.
-- **Lembretes:** Criação e gestão de lembretes com verificação periódica e avisos no ecrã.
-- **Anotações:** Bloco de notas rápido integrado no menu lateral.
-- **Configurações e Diálogos Integrados:** Personalização do comportamento do assistente (ex.: envio com `Enter`, tamanho do texto) e confirmações próprias no tema da interface.
-- **Tema Claro / Escuro:** Sistema de design acromático com acento âmbar e alternância imediata sem flash entre modo escuro e modo claro.
-- **Sobre o Veltron:** Pop-up informativo acessível pelo menu de opções (`⋯`) com detalhes sobre o assistente, ano de criação (2026) e capacidades.
+## 1. Para utilizadores finais (Desktop)
 
-### Segurança & Arquitetura
-- **Proteção da API Key:** A chave `GEMINI_API_KEY` fica exclusivamente no servidor (`.env`), nunca exposta ao cliente.
-- **Rate Limiting:** Proteção contra abusos limitando o número de requisições por IP.
-- **Gestão de Erros:** Tratamento de falhas de rede, respostas inválidas e limites da API.
+1. Aceda à secção **Releases** do repositório no GitHub e descarregue o instalador `Veltron Setup.exe` (ou o executável portable).
+2. Instale e abra o **Veltron**.
+3. Na primeira execução, insira a sua chave da API do Google Gemini (`GEMINI_API_KEY`) quando solicitada — ela é cifrada com o cofre do sistema operativo (`safeStorage`) e guardada localmente em `userData/chave.bin`.
+4. Atalho global no Windows: `Alt+Space` para mostrar/ocultar a janela; fechar no `X` minimiza para a bandeja do sistema (tray).
+
+---
+
+## 2. Para desenvolvedores (Web e Desktop em desenvolvimento)
+
+### Pré-requisitos
+- **Node.js** 18 ou superior
+- Uma chave de API do **Google Gemini** (`GEMINI_API_KEY`)
+
+### Passo a passo
+1. Clone e entre na pasta do projeto:
+   ```bash
+   git clone https://github.com/Groew-script/Veltron.git
+   cd veltron
+   ```
+2. Instale as dependências:
+   ```bash
+   npm install
+   ```
+3. (Para a versão Web ou desenvolvimento) Copie `.env.example` para `.env` e adicione a sua chave:
+   ```env
+   GEMINI_API_KEY=sua_chave_aqui
+   ```
+4. Execute:
+   - **Web (Estudo):** `npm start` → abra `http://localhost:3000` (ou use `INICIAR.bat` no Windows).
+   - **Desktop (Electron):** `npm run desktop`.
+
+### Modos disponíveis
+- **Assistente** (Web e Desktop): conversa, memória local e leitura segura (restrita a `estudo/` na Web; projeto no Desktop).
+- **Operador** (apenas Desktop): investigação em fases, escopo selado no servidor, allowlist de binários via `execFile`, proteção SSRF em `ler_url`, registo de evidências com hash SHA-256 no rail lateral e estado persistido pelo código em `userData/investigacoes/<id>.json`.
+- **Perícia / Perfil Sistema Windows** (apenas Desktop, mediante token de sessão): scripts PowerShell fixos em `scripts/sistema/` com saída JSON (`disco`, `processos`, `arranque`, `tarefas`, `servicos`, `dispositivos`) e limpeza com `-DryRun` obrigatório + confirmação explícita (`limpar_temp`, `caches_navegador`, `lixeira`).
+
+---
+
+## 3. Build próprio (gerar `.exe`)
+
+```bash
+npm run dist
+```
+
+Os pacotes (`NSIS` e `portable`) são gerados na pasta `dist/`. O ficheiro `.env` é excluído automaticamente do empacotamento.
+
+> **Aviso sobre Windows SmartScreen:** Enquanto o executável não for assinado com um certificado de assinatura de código (Code Signing), o Windows SmartScreen exibirá um aviso de editor desconhecido na primeira execução.
 
 ---
 
@@ -44,77 +73,39 @@ Tudo é guardado localmente no `localStorage` do navegador, sem necessidade de b
 
 ```text
 veltron/
-├── public/               # Interface web (HTML, CSS e JavaScript)
-│   ├── index.html        # Estrutura principal da aplicação
-│   ├── style.css         # Sistema de design, temas (claro/escuro), tool-card e finding-card
-│   ├── app.js            # Lógica do chat, streaming SSE, voz, anexos, modo operador e diálogos
-│   └── menu.js           # Menu lateral (Conversas, Lembretes, Anotações, Auditoria, Configurações)
+├── electron/             # Casca desktop (main.js, preload.js, icon.png)
+├── estudo/               # Sandbox de leitura exclusiva da versão Web
+├── public/               # Interface (index.html, style.css, app.js, menu.js)
 ├── scripts/
 │   └── sistema/          # Scripts PowerShell fixos de diagnóstico e limpeza (-DryRun)
-├── src/                  # Módulos do servidor
-│   ├── executor.js       # Executor seguro (allowlist, escopo, SSRF, auditoria e scripts sistema)
-│   ├── ferramentas.js    # Ferramentas de leitura do projeto e encaminhamento para o executor
-│   ├── historico.js      # Gestão do contexto da conversa
+├── src/                  # Núcleo e segurança
+│   ├── capacidades.js    # Separação Web vs Desktop (!!process.versions.electron)
+│   ├── cofre.js          # Cofre de chave API com Electron safeStorage
+│   ├── executor.js       # Executor seguro (allowlist, escopo, SSRF, auditoria, estado)
+│   ├── ferramentas.js    # Ferramentas de leitura e encaminhamento para o executor
+│   ├── historico.js      # Validação e corte do histórico
 │   ├── memoria.js        # Memória local persistente
-│   ├── modos.js          # Configuração dos modos Assistente e Operador
-│   ├── personalidade.js  # Carregamento das instruções por modo
-│   ├── prompts/          # Prompts de sistema (veltron-assistente.md e veltron-operador.md)
-│   └── provider.js       # Comunicação, streaming e tool calling assíncrono com o Gemini
+│   ├── modos.js          # Configuração dos modos por capacidades
+│   ├── personalidade.js  # Carregamento dos prompts
+│   ├── prompts/          # veltron-assistente.md e veltron-operador.md
+│   └── provider.js       # Comunicação, streaming e tool calling async com Gemini
 ├── test/                 # Testes automatizados (node --test)
-├── server.js             # Servidor Express.js e endpoints da API
-├── INICIAR.bat           # Atalho para iniciar rapidamente no Windows
-├── .env.example          # Exemplo de variáveis de ambiente
-└── package.json          # Dependências e scripts
+├── server.js             # Servidor Express (127.0.0.1) e endpoints da API
+└── package.json          # Dependências, scripts e configuração electron-builder
 ```
-
----
-
-## Como Executar
-
-### Pré-requisitos
-- **Node.js** versão 18 ou superior
-- Uma chave de API do **Google Gemini** (`GEMINI_API_KEY`)
-
-### Passo a passo
-
-1. **Clone o repositório:**
-   ```bash
-   git clone <url-do-repositorio>
-   cd veltron
-   ```
-
-2. **Instale as dependências:**
-   ```bash
-   npm install
-   ```
-
-3. **Configure as variáveis de ambiente:**
-   Copie o ficheiro `.env.example` para `.env` e adicione a sua chave:
-   ```env
-   GEMINI_API_KEY=sua_chave_aqui
-   ```
-
-4. **Inicie o servidor:**
-   ```bash
-   npm start
-   ```
-   *(No Windows, também pode abrir diretamente o ficheiro `INICIAR.bat`.)*
-
-5. **Aceda no navegador:**
-   ```text
-   http://localhost:3000
-   ```
 
 ---
 
 ## Scripts Disponíveis
 
-- `npm start` — Inicia o servidor em `http://localhost:3000`.
-- `npm test` — Executa a suíte de testes com `node --test`.
-- `npm run check` — Verifica a sintaxe de todos os ficheiros `.js` do projeto.
+- `npm start` — Inicia a versão Web (Estudo) em `http://127.0.0.1:3000`.
+- `npm run desktop` — Inicia a versão Desktop no Electron.
+- `npm run dist` — Gera o instalador Windows e o executável portable em `dist/`.
+- `npm test` — Executa a suíte de testes (`node --test`).
+- `npm run check` — Verifica a sintaxe de todos os ficheiros `.js` (`server.js`, `src/`, `public/`, `test/`, `electron/`).
 
 ---
 
 ## Licença
 
-Distribuído sob a licença **MIT**. Consulte o ficheiro `package.json` para mais detalhes.
+Distribuído sob a licença **MIT**. Consulte o ficheiro [package.json](package.json).

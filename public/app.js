@@ -21,16 +21,66 @@ const modoSegmento = document.getElementById("modoSegmento");
 const operadorConfig = document.getElementById("operadorConfig");
 const escopoInput = document.getElementById("escopoInput");
 const periciaToggle = document.getElementById("periciaToggle");
+const evidenceRail = document.getElementById("evidenceRail");
+const evidenceRailLista = document.getElementById("evidenceRailLista");
+const evidenceCount = document.getElementById("evidenceCount");
+
+document.body.classList.toggle("is-desktop", Boolean(window.veltron?.isDesktop));
+
+const ARRANQUES_POR_MODO = {
+  assistente: {
+    titulo: "Como posso ajudar hoje?",
+    sub: "Analisa código, revê arquitetura, audita segurança ou organiza o teu trabalho.",
+    itens: [
+      { texto: "Analisa os ficheiros da pasta de estudo e aponta melhorias de arquitetura", rotulo: "Rever arquitetura do projeto" },
+      { texto: "Ajuda-me a depurar um erro ou gargalo de desempenho em Node.js", rotulo: "Depurar erro em Node.js" },
+      { texto: "Verifica boas práticas de segurança e headers HTTP numa API Express", rotulo: "Auditar segurança da API" },
+      { texto: "Estrutura um plano de estudo técnico para Engenharia Informática", rotulo: "Plano de estudo técnico" },
+    ],
+  },
+  operador: {
+    titulo: "Bancada Veltron — Operador",
+    sub: "Investigação, perícia e testes em escopo autorizado com rastro auditável.",
+    itens: [
+      { texto: "Investigar contratos públicos e registos abertos de uma entidade", rotulo: "Investigar contratos públicos" },
+      { texto: "Fazer triagem somente-leitura de um host suspeito", rotulo: "Triagem de host suspeito" },
+      { texto: "Testar aplicação web dentro do escopo autorizado", rotulo: "Testar app web com escopo autorizado" },
+      { texto: "Explicar um conceito técnico de segurança ou engenharia", rotulo: "Explicar um conceito" },
+    ],
+  },
+};
+
+function atualizarArranquesPorModo() {
+  if (!sugestoes) return;
+  const conjunto = ARRANQUES_POR_MODO[modoAtual] || ARRANQUES_POR_MODO.assistente;
+  const titulo = sugestoes.querySelector(".empty-state__titulo");
+  const sub = sugestoes.querySelector(".empty-state__sub");
+  if (titulo) titulo.textContent = conjunto.titulo;
+  if (sub) sub.textContent = conjunto.sub;
+
+  const botoes = sugestoes.querySelectorAll(".sugestao-chip");
+  conjunto.itens.forEach((item, idx) => {
+    const btn = botoes[idx];
+    if (!btn) return;
+    btn.dataset.texto = item.texto;
+    const svg = btn.querySelector("svg");
+    btn.textContent = "";
+    if (svg) btn.append(svg, " " + item.rotulo);
+    else btn.textContent = item.rotulo;
+  });
+}
 
 modoSegmento?.querySelectorAll("button[data-modo]").forEach((btn) => {
   btn.addEventListener("click", () => {
     modoAtual = btn.dataset.modo === "operador" ? "operador" : "assistente";
+    document.body.classList.toggle("modo-operador", modoAtual === "operador");
     modoSegmento.querySelectorAll("button[data-modo]").forEach((b) => {
       const ativo = b.dataset.modo === modoAtual;
       b.classList.toggle("ativo", ativo);
       b.setAttribute("aria-pressed", ativo ? "true" : "false");
     });
     if (operadorConfig) operadorConfig.hidden = modoAtual !== "operador";
+    atualizarArranquesPorModo();
   });
 });
 
@@ -106,13 +156,6 @@ function guardarConversas() {
   try { localStorage.setItem(CHAVE_CONVERSAS, JSON.stringify(conversas)); localStorage.removeItem(CHAVE_HISTORICO); } catch {}
 }
 
-function atualizarMetaTema() {
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (!meta) return;
-  const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
-  if (bg) meta.setAttribute("content", bg);
-}
-
 function aplicarTema(tema) {
   const valido = tema === "claro" ? "claro" : "escuro";
   document.documentElement.dataset.tema = valido;
@@ -120,7 +163,7 @@ function aplicarTema(tema) {
     toggleTema.setAttribute("aria-pressed", valido === "claro" ? "true" : "false");
   }
   try { localStorage.setItem(CHAVE_TEMA, valido); } catch {}
-  atualizarMetaTema();
+  window.veltron?.tema?.(valido);
 }
 
 (function inicializarTema() {
@@ -146,6 +189,14 @@ async function carregarInfo() {
     if (!res.ok) return;
     const dados = await res.json();
     const nome = dados.nome || "Veltron";
+    if (Array.isArray(dados.modos) && !dados.modos.includes("operador")) {
+      modoAtual = "assistente";
+      document.body.classList.remove("modo-operador");
+      const modoWrap = modoSegmento?.closest(".modo-wrap");
+      if (modoWrap) modoWrap.hidden = true;
+      if (modoSegmento) modoSegmento.hidden = true;
+      if (operadorConfig) operadorConfig.hidden = true;
+    }
     document.title = `${nome} — Assistente pessoal`;
     document.querySelector(".header-info strong").textContent = nome;
     document.querySelector(".perfil strong").textContent = nome;
@@ -274,6 +325,12 @@ function adicionarFindingCard(dados, referencia) {
     listaDeMensagens.appendChild(wrap);
   }
   listaDeMensagens.scrollTop = listaDeMensagens.scrollHeight;
+  if (evidenceRailLista) {
+    evidenceRailLista.appendChild(card.cloneNode(true));
+    if (evidenceCount) evidenceCount.textContent = String(evidenceRailLista.children.length);
+    if (evidenceRail) evidenceRail.hidden = false;
+    document.body.classList.add("has-findings");
+  }
 }
 
 function adicionarToolCard({ nome, args, resultado }, referencia) {
@@ -365,6 +422,12 @@ function adicionarToolCard({ nome, args, resultado }, referencia) {
     listaDeMensagens.appendChild(wrap);
   }
   listaDeMensagens.scrollTop = listaDeMensagens.scrollHeight;
+  if (evidenceRailLista) {
+    evidenceRailLista.appendChild(card.cloneNode(true));
+    if (evidenceCount) evidenceCount.textContent = String(evidenceRailLista.children.length);
+    if (evidenceRail) evidenceRail.hidden = false;
+    document.body.classList.add("has-findings");
+  }
 }
 
 function atualizarContador() { contador.textContent = `${caixa.value.length} / 2000`; }
@@ -440,6 +503,10 @@ function novaConversa() {
     historico = conversaAtual.mensagens;
   }
   mostrarConversaAtual();
+  if (evidenceRailLista) evidenceRailLista.innerHTML = "";
+  if (evidenceCount) evidenceCount.textContent = "0";
+  if (evidenceRail) evidenceRail.hidden = true;
+  document.body.classList.remove("has-findings");
   caixa.focus();
   return true;
 }

@@ -1,0 +1,309 @@
+// electron/main.js
+// Casca desktop do Veltron: janela, tray, atalho global, hardening e servidor embutido.
+
+const path = require("path");
+const {
+  app,
+  BrowserWindow,
+  Tray,
+  Menu,
+  globalShortcut,
+  ipcMain,
+  session,
+  nativeImage,
+} = require("electron");
+const cofre = require("../src/cofre");
+
+const CORES_TEMA = {
+  escuro: { color: "#0A0A0A", symbolColor: "#F5F5F5" },
+  claro: { color: "#FFFFFF", symbolColor: "#0A0A0A" },
+};
+
+let janelaPrincipal = null;
+let janelaSetup = null;
+let tray = null;
+let servidor = null;
+let portaServidor = null;
+let estaASair = false;
+
+// Garante instância única da aplicação
+const instanciaUnica = app.requestSingleInstanceLock();
+if (!instanciaUnica) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    mostrarJanela();
+  });
+}
+
+function mostrarJanela() {
+  if (!janelaPrincipal || janelaPrincipal.isDestroyed()) return;
+  if (janelaPrincipal.isMinimized()) janelaPrincipal.restore();
+  janelaPrincipal.show();
+  janelaPrincipal.focus();
+}
+
+function alternarJanela() {
+  if (!janelaPrincipal || janelaPrincipal.isDestroyed()) return;
+  if (janelaPrincipal.isVisible() && janelaPrincipal.isFocused()) {
+    janelaPrincipal.hide();
+  } else {
+    mostrarJanela();
+  }
+}
+
+function carregarIcone() {
+  const caminhoIcone = path.join(__dirname, "icon.png");
+  const img = nativeImage.createFromPath(caminhoIcone);
+  return img.isEmpty() ? undefined : img;
+}
+
+function configurarSegurancaSessao(origemLocal) {
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+    // Permissões negadas por defeito; apenas "media" permitida (ditado/voz)
+    callback(permission === "media");
+  });
+
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    const csp = [
+      "default-src 'self'",
+      `connect-src 'self' ${origemLocal}`,
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      "font-src 'self'",
+      "img-src 'self' data:",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "frame-ancestors 'none'",
+    ].join("; ");
+
+    callback({
+      responseHeaders: {
+        ...details.responseHeaders,
+        "Content-Security-Policy": [csp],
+      },
+    });
+  });
+}
+
+function iniciarServidorEmbutido() {
+  return new Promise((resolve, reject) => {
+    const expressApp = require("../server");
+    servidor = expressApp.listen(0, "127.0.0.1", () => {
+      const addr = servidor.address();
+      portaServidor = addr && typeof addr === "object" ? addr.port : null;
+      if (!portaServidor) {
+        return reject(new Error("Não foi possível obter a porta do servidor local."));
+      }
+      resolve(portaServidor);
+    });
+    servidor.on("error", reject);
+  });
+}
+
+function criarJanela(porta) {
+  const origemLocal = `http://127.0.0.1:${porta}`;
+  const icone = carregarIcone();
+
+  janelaPrincipal = new BrowserWindow({
+    width: 1200,
+    height: 800,
+    minWidth: 820,
+    minHeight: 560,
+    show: false,
+    title: "Veltron",
+    icon: icone,
+    backgroundColor: CORES_TEMA.escuro.color,
+    titleBarStyle: "hidden",
+    titleBarOverlay: {
+      color: CORES_TEMA.escuro.color,
+      symbolColor: CORES_TEMA.escuro.symbolColor,
+      height: 40,
+    },
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  janelaPrincipal.once("ready-to-show", () => {
+    janelaPrincipal.show();
+  });
+
+  // Fechar (X) esconde para o tray em vez de encerrar o processo
+  janelaPrincipal.on("close", (evento) => {
+    if (!estaASair) {
+      evento.preventDefault();
+      janelaPrincipal.hide();
+    }
+  });
+
+  // Bloqueia navegação externa e abertura de novas janelas
+  janelaPrincipal.webContents.on("will-navigate", (evento, url) => {
+    try {
+      const destino = new URL(url);
+      if (destino.origin !== origemLocal) {
+        evento.preventDefault();
+      }
+    } catch {
+      evento.preventDefault();
+    }
+  });
+
+  janelaPrincipal.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+
+  janelaPrincipal.loadURL(origemLocal);
+}
+
+function criarTray() {
+  const icone = carregarIcone();
+  if (!icone) return;
+
+  tray = new Tray(icone.resize({ width: 16, height: 16 }));
+  tray.setToolTip("Veltron");
+
+  const atualizarMenu = () => {
+    const { openAtLogin } = app.getLoginItemSettings();
+    const menu = Menu.buildFromTemplate([
+      { label: "Abrir Veltron", click: () => mostrarJanela() },
+      {
+        label: "Iniciar com o Windows",
+        type: "checkbox",
+        checked: openAtLogin,
+        click: (item) => {
+          app.setLoginItemSettings({ openAtLogin: item.checked });
+          atualizarMenu();
+        },
+      },
+      { type: "separator" },
+      {
+        label: "Sair",
+        click: () => {
+          estaASair = true;
+          app.quit();
+        },
+      },
+    ]);
+    tray.setContextMenu(menu);
+  };
+
+  atualizarMenu();
+  tray.on("click", () => mostrarJanela());
+}
+
+ipcMain.on("veltron:tema", (_evento, tema) => {
+  if (!janelaPrincipal || janelaPrincipal.isDestroyed()) return;
+  const paleta = CORES_TEMA[tema];
+  if (!paleta) return;
+  janelaPrincipal.setBackgroundColor(paleta.color);
+  if (typeof janelaPrincipal.setTitleBarOverlay === "function") {
+    janelaPrincipal.setTitleBarOverlay({
+      color: paleta.color,
+      symbolColor: paleta.symbolColor,
+      height: 40,
+    });
+  }
+});
+
+ipcMain.handle("veltron:versao", () => app.getVersion());
+
+function pedirChaveInicial() {
+  return new Promise((resolve, reject) => {
+    const icone = carregarIcone();
+    let concluido = false;
+
+    janelaSetup = new BrowserWindow({
+      width: 460,
+      height: 310,
+      resizable: false,
+      minimizable: false,
+      maximizable: false,
+      title: "Veltron — Configuração Inicial",
+      icon: icone,
+      backgroundColor: CORES_TEMA.escuro.color,
+      webPreferences: {
+        preload: path.join(__dirname, "setup-preload.js"),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+
+    janelaSetup.setMenuBarVisibility(false);
+    janelaSetup.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    janelaSetup.webContents.on("will-navigate", (evento) => evento.preventDefault());
+
+    ipcMain.removeHandler("veltron:guardar-chave");
+    ipcMain.handle("veltron:guardar-chave", (_evento, chaveBruta) => {
+      try {
+        const chave = typeof chaveBruta === "string" ? chaveBruta.trim() : "";
+        if (!chave) return { erro: "Insere uma chave válida." };
+        cofre.guardarChave(chave);
+        process.env.GEMINI_API_KEY = chave;
+        concluido = true;
+        if (janelaSetup && !janelaSetup.isDestroyed()) janelaSetup.close();
+        resolve(true);
+        return { ok: true };
+      } catch (erro) {
+        return { erro: erro.message || "Falha ao cifrar chave." };
+      }
+    });
+
+    janelaSetup.on("closed", () => {
+      janelaSetup = null;
+      if (!concluido) {
+        reject(new Error("Configuração da chave cancelada pelo utilizador."));
+      }
+    });
+
+    janelaSetup.loadFile(path.join(__dirname, "setup.html"));
+  });
+}
+
+app.whenReady().then(async () => {
+  if (!instanciaUnica) return;
+
+  try {
+    // Carrega chave do cofre (DPAPI) antes de importar o servidor Express
+    if (!process.env.GEMINI_API_KEY) {
+      const chaveSalva = cofre.carregarChave();
+      if (chaveSalva) {
+        process.env.GEMINI_API_KEY = chaveSalva;
+      }
+    }
+    if (!process.env.GEMINI_API_KEY) {
+      await pedirChaveInicial();
+    }
+
+    const porta = await iniciarServidorEmbutido();
+    configurarSegurancaSessao(`http://127.0.0.1:${porta}`);
+    criarJanela(porta);
+    criarTray();
+
+    globalShortcut.register("Alt+Space", () => {
+      alternarJanela();
+    });
+  } catch (erro) {
+    console.error("Falha ao iniciar Veltron Desktop:", erro);
+    estaASair = true;
+    app.quit();
+  }
+});
+
+app.on("before-quit", () => {
+  estaASair = true;
+});
+
+app.on("will-quit", () => {
+  globalShortcut.unregisterAll();
+  if (servidor) {
+    servidor.close();
+    servidor = null;
+  }
+});
+
+app.on("window-all-closed", () => {
+  // Mantém residente no tray no Windows/Linux; só sai explicitamente pelo menu Sair
+});

@@ -1,16 +1,25 @@
 // src/modos.js
-// Definição dos modos de operação do Veltron (Assistente vs Operador).
+// Definição dos modos de operação do Veltron (recebe capacidades por argumento).
 
 const { montarInstrucoes } = require("./personalidade");
 const { DECLARACOES_FERRAMENTAS } = require("./ferramentas");
-const { DECLARACOES_EXECUTOR, DECLARACOES_SISTEMA } = require("./executor");
 
 const PERFIS_OPERADOR = ["osint", "rede", "web", "forense", "dados"];
 
+const CAPACIDADES_PADRAO_MODOS = {
+  modos: ["assistente", "operador"],
+  execucao: true,
+  pericia: true,
+};
+
 function obterModo(nome = "assistente", opcoes = {}) {
-  if (nome === "operador") {
+  const capacidades = opcoes.capacidades || CAPACIDADES_PADRAO_MODOS;
+  const modosPermitidos = Array.isArray(capacidades.modos) ? capacidades.modos : ["assistente"];
+
+  if (nome === "operador" && modosPermitidos.includes("operador") && capacidades.execucao) {
+    const { DECLARACOES_EXECUTOR, DECLARACOES_SISTEMA } = require("./executor");
     const tools = [...DECLARACOES_FERRAMENTAS, ...DECLARACOES_EXECUTOR];
-    if (opcoes.periciaAutorizada === true) {
+    if (opcoes.periciaAutorizada === true && capacidades.pericia !== false) {
       tools.push(...DECLARACOES_SISTEMA);
     }
     return {

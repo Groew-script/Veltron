@@ -1,0 +1,15 @@
+// electron/preload.js
+// Ponte mínima e segura entre o renderer e o processo principal do Electron.
+// Mantém contextIsolation: true, nodeIntegration: false, sandbox: true.
+
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("veltron", {
+  isDesktop: true,
+  tema: (tema) => {
+    if (tema === "claro" || tema === "escuro") {
+      ipcRenderer.send("veltron:tema", tema);
+    }
+  },
+  versao: () => ipcRenderer.invoke("veltron:versao"),
+});

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pt" data-tema="escuro">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Veltron — Configuração Inicial</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0A0A0A;
+      --elevated: #161616;
+      --border: rgba(255, 255, 255, 0.10);
+      --text: #F5F5F5;
+      --muted: #A3A3A3;
+      --accent: #E5A03C;
+      --accent-ink: #0A0A0A;
+      --danger: #E5484D;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 100vh;
+      user-select: none;
+    }
+    h1 { font-size: 1.15rem; font-weight: 600; margin-bottom: 8px; }
+    p { font-size: 0.85rem; color: var(--muted); line-height: 1.5; margin-bottom: 18px; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 6px; }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.85rem;
+      margin-bottom: 14px;
+      user-select: text;
+    }
+    input:focus { outline: 2px solid rgba(229, 160, 60, 0.45); border-color: var(--accent); }
+    button {
+      width: 100%;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 600;
+      font-size: 0.875rem;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .erro { color: var(--danger); font-size: 0.8rem; margin-top: 10px; min-height: 1.2em; }
+  </style>
+</head>
+<body>
+  <h1>Configurar chave do Google Gemini</h1>
+  <p>A chave é cifrada localmente com o cofre seguro do sistema (DPAPI) e nunca sai deste computador.</p>
+  <form id="formChave">
+    <label for="chaveInput">GEMINI_API_KEY</label>
+    <input id="chaveInput" type="password" placeholder="AIza..." autocomplete="off" required>
+    <button id="btnGuardar" type="submit">Guardar e iniciar Veltron</button>
+    <div id="msgErro" class="erro" role="alert"></div>
+  </form>
+  <script>
+    const form = document.getElementById("formChave");
+    const input = document.getElementById("chaveInput");
+    const btn = document.getElementById("btnGuardar");
+    const msgErro = document.getElementById("msgErro");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      msgErro.textContent = "";
+      btn.disabled = true;
+      try {
+        const res = await window.veltronSetup.guardarChave(input.value);
+        if (res && res.erro) {
+          msgErro.textContent = res.erro;
+          btn.disabled = false;
+        }
+      } catch (err) {
+        msgErro.textContent = err?.message || "Falha ao guardar chave.";
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

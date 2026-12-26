@@ -181,6 +181,7 @@ function prepararPedidoGemini(texto, opcoes = {}, stream = false) {
 
   const configModo = obterModo(opcoes.modo, {
     periciaAutorizada: opcoes.periciaAutorizada === true,
+    capacidades: opcoes.capacidades,
   });
   const instrucoesBase = opcoes.instrucoes ?? configModo.instrucoes ?? INSTRUCOES_DO_SISTEMA;
   const ctx = opcoes.contextoFerramenta;

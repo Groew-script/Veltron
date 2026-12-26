@@ -32,16 +32,57 @@ const SCRIPTS_SISTEMA = {
 const SCRIPTS_DIR = path.resolve(process.cwd(), "scripts", "sistema");
 const CHARS_PROIBIDOS = /[\n\r;&|`$<>\0]/;
 
-function obterCaminhoAudit() {
+function obterDiretorioBaseDados() {
   try {
     const electron = require("electron");
     if (electron?.app?.getPath) {
-      return path.join(electron.app.getPath("userData"), "audit.jsonl");
+      return electron.app.getPath("userData");
     }
   } catch {
     // Em Node puro (web/testes), gravamos na pasta logs/ do projecto.
   }
-  return path.join(process.cwd(), "logs", "audit.jsonl");
+  return path.join(process.cwd(), "logs");
+}
+
+function obterCaminhoAudit() {
+  return path.join(obterDiretorioBaseDados(), "audit.jsonl");
+}
+
+function obterCaminhoInvestigacao(sessaoId) {
+  const limpo = String(sessaoId || "padrao").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64) || "padrao";
+  return path.join(obterDiretorioBaseDados(), "investigacoes", `${limpo}.json`);
+}
+
+function registarEstadoInvestigacao(sessaoId, { escopo, execucao, achado } = {}) {
+  if (!sessaoId) return;
+  try {
+    const ficheiro = obterCaminhoInvestigacao(sessaoId);
+    fs.mkdirSync(path.dirname(ficheiro), { recursive: true });
+    let estado = { sessaoId, atualizada: null, escopo: [], execucoes: [], achados: [] };
+    if (fs.existsSync(ficheiro)) {
+      try {
+        const lido = JSON.parse(fs.readFileSync(ficheiro, "utf8"));
+        if (lido && typeof lido === "object") estado = { ...estado, ...lido };
+      } catch { /* reinicia estado corrompido */ }
+    }
+    estado.atualizada = new Date().toISOString();
+    if (Array.isArray(escopo) && escopo.length > 0) estado.escopo = escopo;
+    if (execucao) estado.execucoes = [...estado.execucoes.slice(-99), execucao];
+    if (achado) estado.achados = [...estado.achados.slice(-99), achado];
+    fs.writeFileSync(ficheiro, JSON.stringify(estado, null, 2), "utf8");
+  } catch {
+    // Falha de escrita não deve interromper o fluxo principal.
+  }
+}
+
+function lerInvestigacao(sessaoId) {
+  try {
+    const ficheiro = obterCaminhoInvestigacao(sessaoId);
+    if (!fs.existsSync(ficheiro)) return null;
+    return JSON.parse(fs.readFileSync(ficheiro, "utf8"));
+  } catch {
+    return null;
+  }
 }
 
 function registarAuditoria(registo) {
@@ -199,6 +240,11 @@ async function executarComando(binario, args = [], contexto = {}, timeoutMs = 18
     sessao: contexto.sessaoId,
   });
 
+  registarEstadoInvestigacao(contexto.sessaoId, {
+    escopo: contexto.escopo,
+    execucao: { tipo: "comando", binario, args, codigo: res.codigo, quando: new Date().toISOString() },
+  });
+
   return {
     binario,
     args,
@@ -244,6 +290,10 @@ async function lerUrl(urlTexto, contexto = {}) {
     });
     const texto = (await resposta.text()).slice(0, 20000);
     registarAuditoria({ tipo: "url", url: parsed.toString(), status: resposta.status, bloqueado: false, sessao: contexto.sessaoId });
+    registarEstadoInvestigacao(contexto.sessaoId, {
+      escopo: contexto.escopo,
+      execucao: { tipo: "url", url: parsed.toString(), status: resposta.status, quando: new Date().toISOString() },
+    });
     return { url: parsed.toString(), status: resposta.status, conteudo: texto };
   } catch (erro) {
     return { erro: `Falha ao ler URL: ${erro.message}` };
@@ -266,7 +316,9 @@ function registrarEvidencia(dados = {}, contexto = {}) {
   const hash = crypto.createHash("sha256").update(evidencia, "utf8").digest("hex");
   const quando = new Date().toISOString();
   registarAuditoria({ tipo: "evidencia", titulo, fonte, severidade, estado, hash, sessao: contexto.sessaoId });
-  return { registrado: true, titulo, fonte, evidencia, severidade, estado, cvss, hash, quando };
+  const registoAchado = { registrado: true, titulo, fonte, evidencia, severidade, estado, cvss, hash, quando };
+  registarEstadoInvestigacao(contexto.sessaoId, { escopo: contexto.escopo, achado: registoAchado });
+  return registoAchado;
 }
 
 function lerAuditoria(limite = 100) {
@@ -326,6 +378,9 @@ async function executarScriptSistema(scriptId, opcoes = {}, contexto = {}) {
     codigo: res.codigo,
     bloqueado: false,
     sessao: contexto.sessaoId,
+  });
+  registarEstadoInvestigacao(contexto.sessaoId, {
+    execucao: { tipo: "sistema", scriptId, dryRun: aceitaDryRun ? dryRun : undefined, codigo: res.codigo, quando: new Date().toISOString() },
   });
 
   if (res.codigo !== 0 && !res.saida) {
@@ -445,5 +500,6 @@ module.exports = {
   lerUrl,
   registrarEvidencia,
   lerAuditoria,
+  lerInvestigacao,
   executarScriptSistema,
 };
