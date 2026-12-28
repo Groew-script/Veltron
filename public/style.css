@@ -1113,15 +1113,15 @@ button, input, textarea {
 /* ——— Composer ——— */
 .chat__rodape {
   padding: 0 var(--space-5) var(--space-5);
-  max-width: 760px;
+  max-width: 720px;
   margin: 0 auto;
   width: 100%;
 }
 
 .chat__formulario {
   display: flex;
-  align-items: flex-end;
-  gap: 6px;
+  flex-direction: column;
+  gap: var(--space-2);
   background: var(--bg-input);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -1132,6 +1132,13 @@ button, input, textarea {
 
 .chat__formulario:focus-within {
   border-color: var(--border-focus);
+  box-shadow: var(--shadow-md), 0 0 0 3px var(--accent-muted);
+}
+
+.formulario__linha {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .formulario__ferramentas,
@@ -1140,6 +1147,19 @@ button, input, textarea {
   align-items: center;
   gap: 2px;
   flex-shrink: 0;
+}
+
+.composer-mode {
+  margin-right: auto;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: default;
 }
 
 .composer-tool {
@@ -1173,7 +1193,8 @@ button, input, textarea {
 }
 
 #caixa {
-  flex: 1;
+  flex: 0 0 auto;
+  width: 100%;
   background: transparent;
   border: none;
   outline: none;
@@ -1192,10 +1213,10 @@ button, input, textarea {
 }
 
 .btn-enviar {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   background: var(--accent);
   color: var(--accent-ink);
   font-size: var(--fs-sm);
@@ -1218,6 +1239,7 @@ button, input, textarea {
 .btn-enviar:disabled {
   opacity: 0.35;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
 .composer-meta {
