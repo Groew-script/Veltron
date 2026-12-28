@@ -268,6 +268,7 @@ function adicionarMensagem(texto, tipo) {
     criarFeedback(conteudo);
   }
   linha.append(avatar, conteudo); listaDeMensagens.appendChild(linha);
+  sugestoes.classList.add("oculto");
   listaDeMensagens.scrollTop = listaDeMensagens.scrollHeight;
   return linha;
 }
