@@ -12,7 +12,6 @@ const toggleTema = document.getElementById("toggle-tema");
 const btnTema = document.getElementById("btn-tema");
 const CHAVE_HISTORICO = "assistente:conversa";
 const CHAVE_TEMA = "veltron:tema";
-let MENSAGEM_INICIAL = "Olá! Sou o Veltron. Em que posso ajudar?";
 const CHAVE_CONVERSAS = "veltron:conversas";
 const CHAVE_CONFIG = "veltron:config";
 const TITULO_PADRAO = "Nova conversa";
@@ -204,11 +203,8 @@ async function carregarInfo() {
     document.title = `${nome} — Assistente pessoal`;
     document.querySelector(".header-info strong").textContent = nome;
     document.querySelector(".perfil strong").textContent = nome;
-    MENSAGEM_INICIAL = `Olá! Sou o ${nome}. Em que posso ajudar?`;
-    if (historico.length === 0 && listaDeMensagens.children.length <= 1) {
-      listaDeMensagens.innerHTML = "";
-      adicionarMensagem(MENSAGEM_INICIAL, "assistente");
-    }
+    const sub = document.querySelector(".empty-state__sub");
+    if (sub) sub.textContent = `Olá! Sou o ${nome}. Em que posso ajudar?`;
   } catch { /* O chat continua disponível mesmo se a informação do servidor falhar. */ }
 }
 function horaAtual() {

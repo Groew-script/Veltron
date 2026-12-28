@@ -35,7 +35,7 @@
   /* estado */
   --success:        #3FB950;
   --danger:         #E5484D;
-  --danger-ink:     #FFFFFF;
+  --on-danger:      #FFFFFF;
   --danger-muted:   rgba(229, 72, 77, 0.12);
 
   /* sombras discretas */
@@ -109,7 +109,7 @@
 
   --success:        #1A7F37;
   --danger:         #C62828;
-  --danger-ink:     #FFFFFF;
+  --on-danger:      #FFFFFF;
   --danger-muted:   rgba(198, 40, 40, 0.10);
 
   --shadow-sm:      0 1px 2px rgba(0, 0, 0, 0.06);
@@ -1142,11 +1142,11 @@ button,
 .chat__formulario {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 0;
   background: var(--bg-input);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 10px var(--space-3);
+  padding: 0;
   box-shadow: var(--shadow-md);
   transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
@@ -1160,6 +1160,8 @@ button,
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  padding: 8px var(--space-3) 10px;
+  border-top: 1px solid var(--border);
 }
 
 .formulario__ferramentas,
@@ -1176,7 +1178,7 @@ button,
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   background: var(--bg-elevated);
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
   font-size: var(--fs-sm);
   font-weight: 500;
   line-height: 1.2;
@@ -1224,7 +1226,7 @@ button,
   font-size: var(--fs-base);
   line-height: 1.5;
   letter-spacing: -0.011em;
-  padding: 7px var(--space-1);
+  padding: 10px var(--space-3);
   max-height: 180px;
   min-height: 34px;
 }
@@ -1709,12 +1711,12 @@ button,
 .btn-perigo--solido {
   background: var(--danger);
   border-color: var(--danger);
-  color: var(--danger-ink);
+  color: var(--on-danger);
 }
 
 .btn-perigo--solido:hover {
   opacity: 0.9;
-  color: var(--danger-ink);
+  color: var(--on-danger);
   background: var(--danger);
 }
 
