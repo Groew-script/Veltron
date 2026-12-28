@@ -313,6 +313,7 @@ button, input, textarea {
 .sidebar__topo {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 6px var(--space-2) 14px;
 }
@@ -397,9 +398,8 @@ button, input, textarea {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  flex: 1;
+  flex: 0 0 auto;
   padding: 0 var(--space-1);
-  overflow-y: auto;
 }
 
 .menu-item {
@@ -425,9 +425,10 @@ button, input, textarea {
   color: var(--text);
 }
 
+/* DECISÃO: item ativo em --bg-hover sobrepõe DESIGN.md §8.3 apenas nesta secção. */
 .menu-item.active {
-  background: var(--accent-muted);
-  color: var(--accent);
+  background: var(--bg-hover);
+  color: var(--text);
 }
 
 .menu-item__icone {
@@ -438,13 +439,120 @@ button, input, textarea {
   flex-shrink: 0;
 }
 
+.menu-item--nova {
+  flex-basis: 100%;
+  margin-top: var(--space-2);
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text);
+}
+
+.menu-item--nova:hover,
+.menu-item--nova.active {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.sidebar__conversas {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-1) 0;
+}
+
+.menu-item--secao {
+  padding: 6px 10px;
+  background: transparent;
+}
+
+.sidebar__secao-titulo {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-tertiary);
+}
+
+.sidebar__conversas-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--space-1);
+}
+
+.sidebar-conversa {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.sidebar-conversa:hover,
+.sidebar-conversa.active {
+  background: var(--bg-hover);
+}
+
+.sidebar-conversa__titulo {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 5px 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar-conversa.active .sidebar-conversa__titulo,
+.sidebar-conversa:hover .sidebar-conversa__titulo {
+  color: var(--text);
+}
+
+.sidebar-conversa__novo {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: var(--fs-lg);
+  line-height: 1;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity var(--dur) var(--ease), background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+
+.sidebar-conversa:hover .sidebar-conversa__novo,
+.sidebar-conversa:focus-within .sidebar-conversa__novo {
+  opacity: 1;
+}
+
+.sidebar-conversa__novo:hover {
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
 .sidebar__rodape {
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: var(--space-3) var(--space-2) var(--space-1);
   border-top: 1px solid var(--border);
-  margin-top: var(--space-2);
+  margin-top: auto;
+}
+
+.menu-item--config {
+  margin-bottom: var(--space-2);
 }
 
 .tema-toggle-wrap {

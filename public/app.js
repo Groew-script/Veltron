@@ -7,6 +7,7 @@ const botao = document.getElementById("botao");
 const sugestoes = document.getElementById("sugestoes");
 const contador = document.getElementById("contador");
 const botaoNova = document.getElementById("botaoNova");
+const listaConversasSidebar = document.getElementById("listaConversasSidebar");
 const toggleTema = document.getElementById("toggle-tema");
 const btnTema = document.getElementById("btn-tema");
 const CHAVE_HISTORICO = "assistente:conversa";
@@ -156,6 +157,7 @@ function guardarConversas() {
   conversas.sort((a, b) => b.atualizada - a.atualizada);
   conversas = conversas.slice(0, 30);
   try { localStorage.setItem(CHAVE_CONVERSAS, JSON.stringify(conversas)); localStorage.removeItem(CHAVE_HISTORICO); } catch {}
+  renderizarListaConversasSidebar();
 }
 
 function aplicarTema(tema) {
@@ -499,6 +501,41 @@ function mostrarConversaAtual() {
     historico.forEach(m => adicionarMensagem(m.texto, m.papel));
     sugestoes.classList.add("oculto");
   }
+  renderizarListaConversasSidebar();
+}
+
+function renderizarListaConversasSidebar() {
+  if (!listaConversasSidebar) return;
+  listaConversasSidebar.innerHTML = "";
+
+  const lista = conversas
+    .filter(c => c.mensagens.length > 0)
+    .sort((a, b) => b.atualizada - a.atualizada);
+
+  lista.forEach((conversa) => {
+    const item = document.createElement("div");
+    item.className = "sidebar-conversa";
+    if (conversa.id === conversaAtual.id) item.classList.add("active");
+
+    const titulo = document.createElement("button");
+    titulo.type = "button";
+    titulo.className = "sidebar-conversa__titulo";
+    titulo.textContent = conversa.titulo;
+    titulo.title = conversa.titulo;
+    titulo.setAttribute("aria-label", `Abrir conversa: ${conversa.titulo}`);
+    titulo.addEventListener("click", () => abrirConversa(conversa.id));
+
+    const nova = document.createElement("button");
+    nova.type = "button";
+    nova.className = "sidebar-conversa__novo";
+    nova.textContent = "+";
+    nova.title = "Nova conversa";
+    nova.setAttribute("aria-label", "Nova conversa");
+    nova.addEventListener("click", () => novaConversa());
+
+    item.append(titulo, nova);
+    listaConversasSidebar.appendChild(item);
+  });
 }
 function novaConversa() {
   if (caixa.disabled) return false; // está a responder, espera
