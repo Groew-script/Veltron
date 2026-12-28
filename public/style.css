@@ -35,6 +35,7 @@
   /* estado */
   --success:        #3FB950;
   --danger:         #E5484D;
+  --danger-ink:     #FFFFFF;
   --danger-muted:   rgba(229, 72, 77, 0.12);
 
   /* sombras discretas */
@@ -108,6 +109,7 @@
 
   --success:        #1A7F37;
   --danger:         #C62828;
+  --danger-ink:     #FFFFFF;
   --danger-muted:   rgba(198, 40, 40, 0.10);
 
   --shadow-sm:      0 1px 2px rgba(0, 0, 0, 0.06);
@@ -123,7 +125,7 @@
 }
 
 :focus-visible {
-  outline: 2px solid var(--border-focus);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: inherit;
 }
@@ -159,9 +161,20 @@ pre,
 code,
 input,
 textarea,
+#caixa,
 .finding-card,
 .tool-card {
   user-select: text;
+}
+
+.mensagem,
+.mensagem *,
+pre,
+code,
+input,
+textarea,
+#caixa {
+  cursor: text;
 }
 
 button,
@@ -288,6 +301,12 @@ body.is-desktop.modo-operador.has-findings .evidence-rail {
 
 button, input, textarea {
   font-family: inherit;
+}
+
+button,
+.menu-item,
+.sugestao-chip {
+  cursor: pointer;
 }
 
 /* ——— Shell ——— */
@@ -779,6 +798,8 @@ button, input, textarea {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 .chat__mensagens::-webkit-scrollbar {
@@ -1206,6 +1227,11 @@ button, input, textarea {
   padding: 7px var(--space-1);
   max-height: 180px;
   min-height: 34px;
+}
+
+#caixa:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 #caixa::placeholder {
@@ -1683,12 +1709,12 @@ button, input, textarea {
 .btn-perigo--solido {
   background: var(--danger);
   border-color: var(--danger);
-  color: #FFFFFF;
+  color: var(--danger-ink);
 }
 
 .btn-perigo--solido:hover {
   opacity: 0.9;
-  color: #FFFFFF;
+  color: var(--danger-ink);
   background: var(--danger);
 }
 
@@ -2079,9 +2105,12 @@ button, input, textarea {
 /* ——— Acessibilidade: movimento reduzido ——— */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .terminal-marca__cursor {
+    animation: none !important;
+    opacity: 1 !important;
   }
 }
