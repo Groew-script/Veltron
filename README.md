@@ -57,7 +57,7 @@
 - **Operador (com Perícia)** (apenas Desktop): ao selecionar **Operador**, ativa automaticamente investigação em fases, escopo selado no servidor, allowlist de binários via `execFile`, proteção SSRF em `ler_url`, registo de evidências com hash SHA-256 no rail lateral (com exportação de relatório em `.md`), estado persistido pelo código em `userData/investigacoes/<id>.json` e **Perícia / Sistema Windows** (`scripts/sistema/` — diagnóstico e limpeza com `-DryRun` obrigatório + confirmação explícita). A permissão de Perícia pode ser desativada manualmente em **Configurações → Modo de operação (Desktop)**.
 
 ### Interface e novidades (v2.2.0)
-- **Integração automática de Projetos com as ferramentas (Desktop):** ao criar ou selecionar uma pasta em **Projetos**, o caminho é enviado para o servidor (validado como diretório absoluto existente) e passa a ser a `raizLeitura` de `listar_ficheiros` e `ler_ficheiro`, permitindo que o Veltron atue diretamente sobre o projeto selecionado. Na Web continua restrito a `estudo/`.
+- **Integração automática de Projetos com as ferramentas (Desktop, somente leitura):** ao criar ou selecionar uma pasta em **Projetos**, o caminho é enviado para o servidor (validado como diretório absoluto existente) e passa a ser a `raizLeitura` de `listar_ficheiros` e `ler_ficheiro`, permitindo que o Veltron leia e analise o código do projeto selecionado. A IA ainda não cria nem edita ficheiros dentro do projeto. Na Web continua restrito a `estudo/`.
 - **Operador + Perícia unificados no fluxo Desktop:** menu de modos simplificado apenas com **Conversa** e **Operador (com Perícia)** (removidos os placeholders desativados *Engenheiro* e *Perícia*). Ao ativar o modo **Operador**, a perícia local é ligada automaticamente e sincronizada com o estado em **Configurações**.
 - **Barra de contexto mais clara:** o composer exibe em tempo real o contexto ativo (`Local · conversa`, `Local · operador + perícia` ou `Projeto · <nome> · operador + perícia`).
 - **Correções de estabilidade:** corrigido `ReferenceError` em `adicionarToolCard` (`public/app.js`) ao executar ferramentas no modo Operador e garantidos os builds `dist/` atualizados com a correção dos listeners residuais (`escopoInput` / `modoSegmento`).
@@ -74,8 +74,8 @@ Os pacotes (`NSIS` e `portable`) são gerados na pasta `dist/`. O ficheiro `.env
 
 > **Aviso sobre Windows SmartScreen e atualizações:** Enquanto o executável não for assinado com um certificado de assinatura de código (Code Signing), o Windows SmartScreen exibirá um aviso de editor desconhecido na primeira execução. A verificação de novas versões é feita via GitHub Releases (`Groew-script/Veltron`) — quando há uma versão mais recente, o botão **`Atualizar · vX.Y.Z`** aparece na titlebar e abre a página oficial da release.
 
-### Voz Offline (Desktop — Fase 7)
-O módulo [src/voz.js](src/voz.js) suporta voz 100% offline no Desktop (sem enviar áudio para a nuvem) quando os binários e modelos (~200 MB) são colocados em `userData/voz/` ou `voz/`:
+### Voz Offline (Desktop — módulo base)
+O módulo [src/voz.js](src/voz.js) já implementa a deteção de modelos e funções base para voz 100% offline no Desktop (exposto via IPC `veltron:voz-estado`), mas **ainda não está ligado à interface** (o botão de microfone no chat usa a `SpeechRecognition` do navegador). Quando os binários e modelos (~200 MB) são colocados em `userData/voz/` ou `voz/`, o módulo reconhece:
 - **Wake word:** ficheiro `.ppn` (Porcupine)
 - **STT (fala → texto):** `whisper-cli.exe` / `main.exe` + modelo `ggml-*.bin` (`whisper.cpp`)
 - **TTS (texto → fala) com barge-in:** `piper.exe` + modelo `.onnx` (`AbortSignal` para interromper a fala)
