@@ -452,15 +452,116 @@
       ])
     );
 
+    if (window.veltron?.isDesktop) {
+      // Secção Modos (movida do rodapé da sidebar para Configurações)
+      const modoAtual = Veltron.modoAtual ? Veltron.modoAtual() : "assistente";
+      const escopoAtual = Veltron.obterEscopoTexto ? Veltron.obterEscopoTexto() : "";
+      const periciaAtual = Veltron.obterPericia ? Veltron.obterPericia() : false;
+
+      const inputEscopo = el("input", {
+        type: "text",
+        placeholder: "Escopo autorizado (ex.: exemplo.com, 10.0.0.5)",
+        "aria-label": "Escopo autorizado",
+      });
+      inputEscopo.value = escopoAtual;
+      inputEscopo.addEventListener("input", () => Veltron.definirEscopoTexto?.(inputEscopo.value));
+
+      const checkPericia = el("input", { type: "checkbox", "aria-label": "Ativar perícia e sistema local" });
+      checkPericia.checked = periciaAtual;
+      checkPericia.addEventListener("change", () => Veltron.definirPericia?.(checkPericia.checked));
+
+      const extraOperador = el("div", { classe: "config-operador-extra" }, [
+        el("div", { classe: "opcao-config" }, [
+          el("span", {}, [
+            "Escopo autorizado",
+            el("small", { texto: "Domínios ou IPs permitidos separados por vírgula." }),
+          ]),
+        ]),
+        el("div", { classe: "config-card__corpo config-card__corpo--compacto" }, [inputEscopo]),
+        el("label", { classe: "opcao-config opcao-config--interativa" }, [
+          el("span", {}, [
+            "Perícia / sistema local",
+            el("small", { texto: "Autoriza diagnósticos e ações locais com confirmação." }),
+          ]),
+          checkPericia,
+        ]),
+      ]);
+      extraOperador.hidden = modoAtual !== "operador";
+
+      const secaoModos = el("section", { classe: "config-secao" }, [
+        el("p", { classe: "painel__titulo-secao", texto: "Modo de operação (Desktop)" }),
+        el("div", { classe: "config-card" }, [
+          el("div", { classe: "opcao-config" }, [
+            el("span", {}, [
+              "Modo ativo",
+              el("small", { texto: "Assistente para conversa diária ou Operador para auditoria." }),
+            ]),
+            criarSegmento([["assistente", "Assistente"], ["operador", "Operador"]], modoAtual, (v) => {
+              Veltron.definirModo?.(v);
+              extraOperador.hidden = v !== "operador";
+            }),
+          ]),
+          extraOperador,
+        ]),
+      ]);
+
+      const firstSecao = corpo.querySelector(".config-secao");
+      if (firstSecao && firstSecao.nextSibling) corpo.insertBefore(secaoModos, firstSecao.nextSibling);
+      else corpo.append(secaoModos);
+    }
+
     if (window.veltron?.isDesktop && window.veltron?.atualizarChave) {
+      const statusBadge = el("span", { classe: "config-chave-status", texto: "A verificar..." });
+      const ilustracao = el("div", { classe: "config-chave-ilustracao", "aria-hidden": "true" });
+      ilustracao.innerHTML =
+        '<svg viewBox="0 0 360 76" width="100%" height="76" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+          '<rect x="4" y="10" width="96" height="56" rx="10" fill="var(--bg-elevated)" stroke="var(--border-strong)"/>' +
+          '<text x="52" y="34" text-anchor="middle" fill="var(--text)" font-size="11" font-family="var(--font)" font-weight="600">Google AI</text>' +
+          '<text x="52" y="50" text-anchor="middle" fill="var(--text-tertiary)" font-size="9.5" font-family="var(--mono)">aistudio.google</text>' +
+          '<path d="M106 38H132" stroke="var(--accent)" stroke-width="1.8" stroke-dasharray="3 3"/>' +
+          '<path d="M128 33l5 5-5 5" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' +
+          '<rect x="138" y="14" width="86" height="48" rx="10" fill="var(--accent-muted)" stroke="var(--accent)"/>' +
+          '<text x="181" y="34" text-anchor="middle" fill="var(--accent)" font-size="10.5" font-family="var(--mono)" font-weight="700">AIza...</text>' +
+          '<text x="181" y="49" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="var(--font)">Colar abaixo</text>' +
+          '<path d="M230 38H254" stroke="var(--accent)" stroke-width="1.8" stroke-dasharray="3 3"/>' +
+          '<path d="M250 33l5 5-5 5" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' +
+          '<rect x="260" y="10" width="96" height="56" rx="10" fill="var(--bg-elevated)" stroke="var(--border-strong)"/>' +
+          '<text x="308" y="34" text-anchor="middle" fill="var(--text)" font-size="11" font-family="var(--font)" font-weight="600">Veltron</text>' +
+          '<text x="308" y="50" text-anchor="middle" fill="var(--text-tertiary)" font-size="9.5" font-family="var(--mono)">Cofre DPAPI</text>' +
+        '</svg>';
+
       const inputChave = el("input", {
         type: "password",
         placeholder: "Nova GEMINI_API_KEY (AIza...)",
         autocomplete: "off",
         "aria-label": "Nova chave API do Gemini",
       });
+      const toggleVis = el("button", {
+        type: "button",
+        classe: "config-input-toggle",
+        "aria-label": "Mostrar chave",
+        title: "Mostrar chave",
+        texto: "Mostrar",
+        onclick: () => {
+          const vis = inputChave.type === "text";
+          inputChave.type = vis ? "password" : "text";
+          toggleVis.textContent = vis ? "Mostrar" : "Ocultar";
+        },
+      });
+      const inputWrap = el("div", { classe: "config-input-wrap" }, [inputChave, toggleVis]);
+
+      const atualizarEstadoChave = async () => {
+        if (!window.veltron?.chaveEstado) { statusBadge.textContent = "Cofre local"; return; }
+        try {
+          const est = await window.veltron.chaveEstado();
+          statusBadge.textContent = est?.configurada ? "Configurada" : "Necessária";
+          statusBadge.className = "config-chave-status " + (est?.configurada ? "config-chave-status--ok" : "config-chave-status--aviso");
+        } catch {}
+      };
+      atualizarEstadoChave();
+
       const formChave = el("form", {
-        classe: "form-painel",
+        classe: "config-chave-form",
         onsubmit: async (e) => {
           e.preventDefault();
           const valor = inputChave.value.trim();
@@ -469,23 +570,19 @@
           if (res?.ok) {
             inputChave.value = "";
             mostrarAviso("Chave API atualizada no cofre seguro.");
+            atualizarEstadoChave();
           } else {
             mostrarAviso(res?.erro || "Não foi possível guardar a chave.", "erro");
           }
         },
       }, [
-        inputChave,
-        el("button", { classe: "btn-primario", type: "submit", texto: "Guardar chave" }),
-      ]);
-
-      corpo.append(
-        el("p", { classe: "painel__titulo-secao", texto: "Cofre de Chave API (Desktop)" }),
-        formChave,
+        inputWrap,
         el("div", { classe: "painel__acoes" }, [
+          el("button", { classe: "btn-primario", type: "submit", texto: "Guardar chave" }),
           el("button", {
             classe: "btn-perigo",
             type: "button",
-            texto: "Remover chave do cofre",
+            texto: "Remover chave",
             onclick: async () => {
               const ok = await Veltron.confirmar(
                 "Remover chave do cofre",
@@ -495,10 +592,29 @@
               if (!ok) return;
               await window.veltron.removerChave();
               mostrarAviso("Chave removida do cofre.");
+              atualizarEstadoChave();
             },
           }),
-        ])
-      );
+        ]),
+      ]);
+
+      const secaoChave = el("section", { classe: "config-secao" }, [
+        el("div", { classe: "config-secao__head" }, [
+          el("p", { classe: "painel__titulo-secao", texto: "Chave da API Gemini (Desktop)" }),
+          statusBadge,
+        ]),
+        el("div", { classe: "config-card" }, [
+          el("div", { classe: "config-card__corpo" }, [
+            ilustracao,
+            el("small", { classe: "item-lista__sub", texto: "Sem uma GEMINI_API_KEY válida o Veltron não consegue responder. A chave é cifrada localmente com DPAPI." }),
+            formChave,
+          ]),
+        ]),
+      ]);
+
+      const secaoPerigo = corpo.querySelector(".config-card--perigo")?.closest(".config-secao");
+      if (secaoPerigo) corpo.insertBefore(secaoChave, secaoPerigo);
+      else corpo.append(secaoChave);
     }
   }
 

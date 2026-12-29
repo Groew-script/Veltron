@@ -8,8 +8,6 @@ const sugestoes = document.getElementById("sugestoes");
 const contador = document.getElementById("contador");
 const botaoNova = document.getElementById("botaoNova");
 const listaConversasSidebar = document.getElementById("listaConversasSidebar");
-const toggleTema = document.getElementById("toggle-tema");
-const btnTema = document.getElementById("btn-tema");
 const CHAVE_HISTORICO = "assistente:conversa";
 const CHAVE_TEMA = "veltron:tema";
 const CHAVE_CONVERSAS = "veltron:conversas";
@@ -17,10 +15,6 @@ const CHAVE_CONFIG = "veltron:config";
 const TITULO_PADRAO = "Nova conversa";
 const SESSAO_ID = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 let modoAtual = "assistente";
-const modoSegmento = document.getElementById("modoSegmento");
-const operadorConfig = document.getElementById("operadorConfig");
-const escopoInput = document.getElementById("escopoInput");
-const periciaToggle = document.getElementById("periciaToggle");
 const evidenceRail = document.getElementById("evidenceRail");
 const evidenceRailLista = document.getElementById("evidenceRailLista");
 const evidenceCount = document.getElementById("evidenceCount");
@@ -32,23 +26,9 @@ document.body.classList.toggle("is-desktop", Boolean(window.veltron?.isDesktop))
 const ARRANQUES_POR_MODO = {
   assistente: {
     titulo: "Como posso ajudar hoje?",
-    sub: "Analisa código, revê arquitetura, audita segurança ou organiza o teu trabalho.",
-    itens: [
-      { texto: "Analisa os ficheiros da pasta de estudo e aponta melhorias de arquitetura", rotulo: "Rever arquitetura do projeto" },
-      { texto: "Ajuda-me a depurar um erro ou gargalo de desempenho em Node.js", rotulo: "Depurar erro em Node.js" },
-      { texto: "Verifica boas práticas de segurança e headers HTTP numa API Express", rotulo: "Auditar segurança da API" },
-      { texto: "Estrutura um plano de estudo técnico para Engenharia Informática", rotulo: "Plano de estudo técnico" },
-    ],
   },
   operador: {
     titulo: "Bancada Veltron — Operador",
-    sub: "Investigação, perícia e testes em escopo autorizado com rastro auditável.",
-    itens: [
-      { texto: "Investigar contratos públicos e registos abertos de uma entidade", rotulo: "Investigar contratos públicos" },
-      { texto: "Fazer triagem somente-leitura de um host suspeito", rotulo: "Triagem de host suspeito" },
-      { texto: "Testar aplicação web dentro do escopo autorizado", rotulo: "Testar app web com escopo autorizado" },
-      { texto: "Explicar um conceito técnico de segurança ou engenharia", rotulo: "Explicar um conceito" },
-    ],
   },
 };
 
@@ -56,29 +36,27 @@ function atualizarArranquesPorModo() {
   if (!sugestoes) return;
   const conjunto = ARRANQUES_POR_MODO[modoAtual] || ARRANQUES_POR_MODO.assistente;
   const titulo = sugestoes.querySelector(".empty-state__titulo");
-  const sub = sugestoes.querySelector(".empty-state__sub");
   if (titulo) titulo.textContent = conjunto.titulo;
-  if (sub) sub.textContent = conjunto.sub;
-
-  const botoes = sugestoes.querySelectorAll(".sugestao-chip");
-  conjunto.itens.forEach((item, idx) => {
-    const btn = botoes[idx];
-    if (!btn) return;
-    btn.dataset.texto = item.texto;
-    const svg = btn.querySelector("svg");
-    btn.textContent = "";
-    if (svg) btn.append(svg, " " + item.rotulo);
-    else btn.textContent = item.rotulo;
-  });
 }
 
 const titlebarModoBtn = document.getElementById("titlebarModoBtn");
 const titlebarModoLabel = document.getElementById("titlebarModoLabel");
 const titlebarModoMenu = document.getElementById("titlebarModoMenu");
 const composerContexto = document.getElementById("composerContexto");
+const listaProjetosSidebar = document.getElementById("listaProjetosSidebar");
+const btnNovoProjeto = document.getElementById("btnNovoProjeto");
+let escopoTexto = "";
+let periciaAutorizada = false;
+let projetosLista = [];
+let projetoAtivo = null;
+let modosDisponiveis = { operador: Boolean(window.veltron?.isDesktop) };
 
 function atualizarContextoComposer() {
   if (!composerContexto) return;
+  if (projetoAtivo) {
+    composerContexto.textContent = `Projeto · ${projetoAtivo.nome}${modoAtual === "operador" ? " · operador" : ""}`;
+    return;
+  }
   if (modoAtual === "operador") {
     const escopo = obterEscopoLista();
     composerContexto.textContent = escopo.length ? `Escopo · ${escopo.join(", ")}` : "Local · operador";
@@ -87,14 +65,14 @@ function atualizarContextoComposer() {
   }
 }
 
+function definirModo(novoModo) {
+  if (novoModo === "operador" && !modosDisponiveis.operador) return;
+  modoAtual = novoModo === "operador" ? "operador" : "assistente";
+  sincronizarUIModo();
+}
+
 function sincronizarUIModo() {
   document.body.classList.toggle("modo-operador", modoAtual === "operador");
-  modoSegmento?.querySelectorAll("button[data-modo]").forEach((b) => {
-    const ativo = b.dataset.modo === modoAtual;
-    b.classList.toggle("ativo", ativo);
-    b.setAttribute("aria-pressed", ativo ? "true" : "false");
-  });
-  if (operadorConfig) operadorConfig.hidden = modoAtual !== "operador";
   if (titlebarModoLabel) titlebarModoLabel.textContent = modoAtual === "operador" ? "Operador" : "Conversa";
   titlebarModoMenu?.querySelectorAll("button[data-titlebar-modo]").forEach((b) => {
     b.classList.toggle("ativo", b.dataset.titlebarModo === modoAtual);
@@ -102,6 +80,173 @@ function sincronizarUIModo() {
   atualizarContextoComposer();
   atualizarArranquesPorModo();
 }
+
+function renderizarProjetosSidebar() {
+  if (!listaProjetosSidebar) return;
+  listaProjetosSidebar.innerHTML = "";
+
+  if (!projetosLista.length) {
+    const vazio = document.createElement("p");
+    vazio.className = "sidebar__projetos-vazio";
+    vazio.textContent = "Nenhum projeto aberto.";
+    listaProjetosSidebar.appendChild(vazio);
+    return;
+  }
+
+  projetosLista.forEach((proj) => {
+    const item = document.createElement("div");
+    item.className = "sidebar-conversa sidebar-projeto";
+    if (projetoAtivo && projetoAtivo.id === proj.id) item.classList.add("active");
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sidebar-conversa__titulo sidebar-projeto__btn";
+    btn.title = proj.caminho;
+    btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>';
+    const nomeSpan = document.createElement("span");
+    nomeSpan.className = "sidebar-projeto__nome";
+    nomeSpan.textContent = proj.nome;
+    btn.appendChild(nomeSpan);
+    btn.addEventListener("click", () => {
+      projetoAtivo = projetoAtivo && projetoAtivo.id === proj.id ? null : proj;
+      renderizarProjetosSidebar();
+      atualizarContextoComposer();
+    });
+
+    const opcoes = document.createElement("button");
+    opcoes.type = "button";
+    opcoes.className = "sidebar-conversa__novo";
+    opcoes.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+    opcoes.title = "Remover projeto da lista";
+    opcoes.setAttribute("aria-label", `Remover projeto ${proj.nome}`);
+    opcoes.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const ok = await confirmarAcao(
+        "Remover projeto",
+        `Queres remover "${proj.nome}" da lista? A pasta no computador não será apagada.`,
+        { textoConfirmar: "Remover", perigo: true }
+      );
+      if (!ok || !window.veltron?.removerProjeto) return;
+      const res = await window.veltron.removerProjeto(proj.id);
+      if (res?.ok) {
+        projetosLista = res.projetos || [];
+        if (projetoAtivo && projetoAtivo.id === proj.id) projetoAtivo = null;
+        renderizarProjetosSidebar();
+        atualizarContextoComposer();
+        mostrarAviso("Projeto removido da lista.");
+      }
+    });
+
+    item.append(btn, opcoes);
+    listaProjetosSidebar.appendChild(item);
+  });
+}
+
+async function carregarProjetos() {
+  if (!window.veltron?.listarProjetos) return;
+  try {
+    projetosLista = (await window.veltron.listarProjetos()) || [];
+    renderizarProjetosSidebar();
+  } catch {}
+}
+
+function abrirDialogoProjeto() {
+  const fundo = document.getElementById("painelFundo");
+  const titulo = document.getElementById("painelTitulo");
+  const corpo = document.getElementById("painelCorpo");
+  if (!fundo || !titulo || !corpo) return;
+
+  titulo.textContent = "Projetos";
+  corpo.innerHTML = "";
+
+  const secaoCriar = document.createElement("section");
+  secaoCriar.className = "config-secao";
+  const labelCriar = document.createElement("p");
+  labelCriar.className = "painel__titulo-secao";
+  labelCriar.textContent = "Criar novo projeto";
+  const cardCriar = document.createElement("div");
+  cardCriar.className = "config-card";
+  const innerCriar = document.createElement("div");
+  innerCriar.className = "config-card__corpo";
+  const descCriar = document.createElement("p");
+  descCriar.className = "config-card__desc";
+  descCriar.textContent = "Indica o nome da pasta e escolhe onde criá-la no teu computador (Documentos, Downloads, etc.).";
+  const form = document.createElement("form");
+  form.className = "painel__linha";
+  const inputNome = document.createElement("input");
+  inputNome.type = "text";
+  inputNome.placeholder = "Nome do projeto (ex.: meu-app)";
+  inputNome.maxLength = 64;
+  inputNome.required = true;
+  const btnCriar = document.createElement("button");
+  btnCriar.type = "submit";
+  btnCriar.className = "btn-primario";
+  btnCriar.textContent = "Escolher local e criar";
+  form.append(inputNome, btnCriar);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!window.veltron?.criarProjeto) return;
+    btnCriar.disabled = true;
+    const res = await window.veltron.criarProjeto(inputNome.value);
+    btnCriar.disabled = false;
+    if (res?.erro) {
+      mostrarAviso(res.erro, "erro");
+      return;
+    }
+    if (res?.ok && res.projeto) {
+      await carregarProjetos();
+      projetoAtivo = res.projeto;
+      renderizarProjetosSidebar();
+      atualizarContextoComposer();
+      fundo.hidden = true;
+      mostrarAviso(`Projeto "${res.projeto.nome}" criado.`);
+    }
+  });
+  innerCriar.append(descCriar, form);
+  cardCriar.appendChild(innerCriar);
+  secaoCriar.append(labelCriar, cardCriar);
+
+  const secaoAbrir = document.createElement("section");
+  secaoAbrir.className = "config-secao";
+  const labelAbrir = document.createElement("p");
+  labelAbrir.className = "painel__titulo-secao";
+  labelAbrir.textContent = "Importar pasta existente";
+  const cardAbrir = document.createElement("div");
+  cardAbrir.className = "config-card";
+  const rowAbrir = document.createElement("div");
+  rowAbrir.className = "opcao-config";
+  const txtAbrir = document.createElement("span");
+  txtAbrir.textContent = "Abrir pasta do computador";
+  const subAbrir = document.createElement("small");
+  subAbrir.textContent = "Adiciona uma pasta já criada à lista de Projetos.";
+  txtAbrir.appendChild(subAbrir);
+  const btnAbrir = document.createElement("button");
+  btnAbrir.type = "button";
+  btnAbrir.className = "btn-ghost";
+  btnAbrir.textContent = "Selecionar pasta";
+  btnAbrir.addEventListener("click", async () => {
+    if (!window.veltron?.abrirProjeto) return;
+    const res = await window.veltron.abrirProjeto();
+    if (res?.ok && res.projeto) {
+      await carregarProjetos();
+      projetoAtivo = res.projeto;
+      renderizarProjetosSidebar();
+      atualizarContextoComposer();
+      fundo.hidden = true;
+      mostrarAviso(`Projeto "${res.projeto.nome}" adicionado.`);
+    }
+  });
+  rowAbrir.append(txtAbrir, btnAbrir);
+  cardAbrir.appendChild(rowAbrir);
+  secaoAbrir.append(labelAbrir, cardAbrir);
+
+  corpo.append(secaoCriar, secaoAbrir);
+  fundo.hidden = false;
+  inputNome.focus();
+}
+
+btnNovoProjeto?.addEventListener("click", abrirDialogoProjeto);
+carregarProjetos();
 
 function fecharMenuModoTitlebar() {
   if (!titlebarModoMenu || !titlebarModoBtn) return;
@@ -148,8 +293,8 @@ modoSegmento?.querySelectorAll("button[data-modo]").forEach((btn) => {
 });
 
 function obterEscopoLista() {
-  if (!escopoInput || modoAtual !== "operador") return [];
-  return escopoInput.value
+  if (!escopoTexto || modoAtual !== "operador") return [];
+  return escopoTexto
     .split(/[,\s]+/)
     .map((s) => s.trim())
     .filter(Boolean)
@@ -223,9 +368,6 @@ function guardarConversas() {
 function aplicarTema(tema) {
   const valido = tema === "claro" ? "claro" : "escuro";
   document.documentElement.dataset.tema = valido;
-  if (toggleTema) {
-    toggleTema.setAttribute("aria-pressed", valido === "claro" ? "true" : "false");
-  }
   try { localStorage.setItem(CHAVE_TEMA, valido); } catch {}
   window.veltron?.tema?.(valido);
 }
@@ -240,13 +382,6 @@ function aplicarTema(tema) {
   aplicarTema(tema);
 })();
 
-toggleTema?.addEventListener("click", () => {
-  aplicarTema(document.documentElement.dataset.tema === "escuro" ? "claro" : "escuro");
-});
-btnTema?.addEventListener("click", () => {
-  aplicarTema(document.documentElement.dataset.tema === "escuro" ? "claro" : "escuro");
-});
-
 async function carregarInfo() {
   try {
     const res = await fetch("/api/info");
@@ -255,17 +390,12 @@ async function carregarInfo() {
     const nome = dados.nome || "Veltron";
     if (Array.isArray(dados.modos) && !dados.modos.includes("operador")) {
       modoAtual = "assistente";
+      modosDisponiveis.operador = false;
       document.body.classList.remove("modo-operador");
-      const modoWrap = modoSegmento?.closest(".modo-wrap");
-      if (modoWrap) modoWrap.hidden = true;
-      if (modoSegmento) modoSegmento.hidden = true;
-      if (operadorConfig) operadorConfig.hidden = true;
     }
     document.title = `${nome} — Assistente pessoal`;
-    document.querySelector(".header-info strong").textContent = nome;
-    document.querySelector(".perfil strong").textContent = nome;
-    const sub = document.querySelector(".empty-state__sub");
-    if (sub) sub.textContent = `Olá! Sou o ${nome}. Em que posso ajudar?`;
+    const headerStrong = document.querySelector(".header-info strong");
+    if (headerStrong) headerStrong.textContent = nome;
   } catch { /* O chat continua disponível mesmo se a informação do servidor falhar. */ }
 }
 function horaAtual() {
@@ -518,7 +648,7 @@ async function enviarMensagem(textoOpcional) {
         modo: modoAtual,
         escopo: obterEscopoLista(),
         sessaoId: SESSAO_ID,
-        periciaAutorizada: modoAtual === "operador" && periciaToggle?.getAttribute("aria-pressed") === "true",
+        periciaAutorizada: modoAtual === "operador" && periciaAutorizada,
       }),
     });
     if (!resposta.ok) {
@@ -901,10 +1031,6 @@ document.getElementById("anexarBtn").addEventListener("click", () => {
   if (anexarMenu.hidden) abrirAnexarMenu();
   else fecharAnexarMenu();
 });
-periciaToggle?.addEventListener("click", () => {
-  const ativo = periciaToggle.getAttribute("aria-pressed") === "true";
-  periciaToggle.setAttribute("aria-pressed", ativo ? "false" : "true");
-});
 
 function confirmarAcao(titulo, mensagem, opcoes = {}) {
   const fundo = document.getElementById("confirmFundo");
@@ -1026,6 +1152,12 @@ window.Veltron = {
   idAtual: () => conversaAtual.id,
   novaConversa, abrirConversa, apagarConversa, apagarTodasAsConversas,
   config: () => config, guardarConfig, aplicarTema,
+  modoAtual: () => modoAtual,
+  definirModo,
+  obterEscopoTexto: () => escopoTexto,
+  definirEscopoTexto: (v) => { escopoTexto = String(v || ""); atualizarContextoComposer(); },
+  obterPericia: () => periciaAutorizada,
+  definirPericia: (v) => { periciaAutorizada = Boolean(v); },
   fecharSidebar,
   confirmar: confirmarAcao,
   mostrarAviso,

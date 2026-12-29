@@ -21,21 +21,11 @@
   <div class="app-shell">
     <aside class="sidebar" id="sidebar" aria-label="Navegação principal">
       <div class="sidebar__topo">
-        <div class="logo" aria-hidden="true">V</div>
-        <div class="perfil">
-          <strong>Veltron</strong>
-          <span>Assistente pessoal</span>
-        </div>
         <button id="botaoNova" class="menu-item menu-item--nova" type="button">
           <span class="menu-item__icone" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
           </span> Nova conversa
         </button>
-      </div>
-
-      <div class="status">
-        <span class="status__ponto"></span>
-        Online
       </div>
 
       <nav class="sidebar__menu">
@@ -56,6 +46,16 @@
         </button>
       </nav>
 
+      <section class="sidebar__projetos" id="secaoProjetos" aria-labelledby="tituloProjetos">
+        <div class="sidebar__secao-cabecalho">
+          <span id="tituloProjetos" class="sidebar__secao-titulo">Projetos</span>
+          <button id="btnNovoProjeto" class="sidebar__secao-btn" type="button" title="Criar ou abrir pasta de projeto" aria-label="Criar ou abrir projeto">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          </button>
+        </div>
+        <div class="sidebar__projetos-lista" id="listaProjetosSidebar"></div>
+      </section>
+
       <section class="sidebar__conversas" aria-labelledby="tituloConversas">
         <button class="menu-item menu-item--secao" type="button" data-acao="conversas" aria-label="Abrir painel de conversas">
           <span id="tituloConversas" class="sidebar__secao-titulo">Conversas</span>
@@ -69,30 +69,6 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </span> Configurações
         </button>
-        <div class="modo-wrap">
-          <div class="tema-toggle-wrap">
-            <span class="tema-label">Modo</span>
-            <div class="segmento" id="modoSegmento" role="group" aria-label="Modo de operação">
-              <button type="button" data-modo="assistente" class="ativo" aria-pressed="true">Assistente</button>
-              <button type="button" data-modo="operador" aria-pressed="false">Operador</button>
-            </div>
-          </div>
-          <div id="operadorConfig" class="operador-config" hidden>
-            <input type="text" id="escopoInput" class="operador-config__input" placeholder="Escopo (ex.: exemplo.com, 10.0.0.5)" aria-label="Escopo autorizado">
-            <div class="operador-config__check">
-              <span>Perícia / sistema local</span>
-              <button type="button" id="periciaToggle" class="switch" aria-pressed="false" aria-label="Ativar perícia e sistema local">
-                <span class="switch__trilho"></span>
-              </button>
-            </div>
-          </div>
-        </div>
-        <div class="tema-toggle-wrap">
-          <span class="tema-label">Tema</span>
-          <button type="button" id="toggle-tema" class="switch" aria-pressed="false" aria-label="Alternar tema claro/escuro">
-            <span class="switch__trilho"></span>
-          </button>
-        </div>
       </div>
     </aside>
 
@@ -135,27 +111,12 @@
         <div class="workspace-chat">
           <section id="mensagens" class="chat__mensagens" aria-live="polite" aria-label="Conversa"></section>
 
-          <div id="sugestoes" class="sugestoes" aria-label="Sugestões de conversa">
+          <div id="sugestoes" class="sugestoes" aria-label="Boas-vindas">
             <div class="empty-state">
               <div class="terminal-marca" aria-hidden="true">
                 <span class="terminal-marca__v">V</span>
               </div>
               <h2 class="empty-state__titulo">Como posso ajudar hoje?</h2>
-              <p class="empty-state__sub">Analisa código, revê arquitetura, audita segurança ou organiza o teu trabalho.</p>
-            </div>
-            <div class="sugestoes__lista">
-              <button class="sugestao-chip" data-texto="Analisa os ficheiros da pasta de estudo e aponta melhorias de arquitetura" type="button">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg> Rever arquitetura do projeto
-              </button>
-              <button class="sugestao-chip" data-texto="Ajuda-me a depurar um erro ou gargalo de desempenho em Node.js" type="button">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg> Depurar erro em Node.js
-              </button>
-              <button class="sugestao-chip" data-texto="Verifica boas práticas de segurança e headers HTTP numa API Express" type="button">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg> Auditar segurança da API
-              </button>
-              <button class="sugestao-chip" data-texto="Estrutura um plano de estudo técnico para Engenharia Informática" type="button">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Plano de estudo técnico
-              </button>
             </div>
           </div>
 
