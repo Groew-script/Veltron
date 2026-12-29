@@ -21,5 +21,13 @@ contextBridge.exposeInMainWorld("veltron", {
   abrirProjeto: () => ipcRenderer.invoke("veltron:projeto-abrir"),
   removerProjeto: (id) => ipcRenderer.invoke("veltron:projeto-remover", id),
   verificarAtualizacao: () => ipcRenderer.invoke("veltron:verificar-atualizacao"),
+  baixarAtualizacao: () => ipcRenderer.invoke("veltron:baixar-atualizacao"),
+  instalarAtualizacao: () => ipcRenderer.invoke("veltron:instalar-atualizacao"),
   abrirAtualizacao: (url) => ipcRenderer.invoke("veltron:abrir-atualizacao", url),
+  aoEstadoAtualizacao: (callback) => {
+    if (typeof callback !== "function") return () => {};
+    const listener = (_evento, dados) => callback(dados);
+    ipcRenderer.on("veltron:atualizacao-estado", listener);
+    return () => ipcRenderer.removeListener("veltron:atualizacao-estado", listener);
+  },
 });

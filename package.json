@@ -41,7 +41,14 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Groew-script",
+        "repo": "Veltron"
+      }
+    ]
   },
   "engines": {
     "node": ">=18"
@@ -49,6 +56,7 @@
   "license": "MIT",
   "dependencies": {
     "dotenv": "^16.4.5",
+    "electron-updater": "^6.8.11",
     "express": "^4.19.2"
   },
   "devDependencies": {

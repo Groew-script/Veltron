@@ -23,7 +23,7 @@
 2. Instale e abra o **Veltron**.
 3. Na primeira execução, insira a sua chave da API do Google Gemini (`GEMINI_API_KEY`) no ecrã guiado com ilustração — ela é cifrada com o cofre do sistema operativo (`safeStorage` / DPAPI) e guardada localmente em `userData/chave.bin` (pode atualizá-la ou removê-la a qualquer momento em **Configurações**).
 4. Use a secção **Projetos** na sidebar para criar uma nova pasta no computador ou importar uma pasta existente.
-5. Quando houver uma nova release no GitHub, aparecerá o botão **`Atualizar · vX.Y.Z`** na titlebar (e também pode verificar manualmente em **Configurações → Atualizações**).
+5. Quando houver uma nova release no GitHub (com `latest.yml`, `.blockmap` e `Veltron Setup *.exe`), aparecerá o botão **`Atualizar · vX.Y.Z`** na titlebar (e também pode verificar em **Configurações → Atualizações**). Na versão instalada (NSIS), o Veltron **descarrega a atualização dentro da própria app** (`electron-updater`), mostra o progresso em `%` e apresenta o botão **`Reiniciar e instalar`**; na versão portable ou em desenvolvimento, abre a página da release no navegador.
 6. Atalho global no Windows: `Alt+Space` para mostrar/ocultar a janela; fechar no `X` minimiza para a bandeja do sistema (tray).
 
 ---
@@ -72,7 +72,7 @@ npm run dist
 
 Os pacotes (`NSIS` e `portable`) são gerados na pasta `dist/`. O ficheiro `.env` é excluído automaticamente do empacotamento.
 
-> **Aviso sobre Windows SmartScreen e atualizações:** Enquanto o executável não for assinado com um certificado de assinatura de código (Code Signing), o Windows SmartScreen exibirá um aviso de editor desconhecido na primeira execução. A verificação de novas versões é feita via GitHub Releases (`Groew-script/Veltron`) — quando há uma versão mais recente, o botão **`Atualizar · vX.Y.Z`** aparece na titlebar e abre a página oficial da release.
+> **Aviso sobre Windows SmartScreen e atualizações:** Enquanto o executável não for assinado com um certificado de assinatura de código (Code Signing), o Windows SmartScreen exibirá um aviso de editor desconhecido na primeira execução. A verificação e o download automático de novas versões são feitos via `electron-updater` + GitHub Releases (`Groew-script/Veltron`), usando os ficheiros `latest.yml`, `Veltron Setup *.exe.blockmap` e `Veltron Setup *.exe` gerados em `dist/`. Em versões portable ou de desenvolvimento, o botão faz fallback para abrir a página oficial da release.
 
 ### Voz Offline (Desktop — módulo base)
 O módulo [src/voz.js](src/voz.js) já implementa a deteção de modelos e funções base para voz 100% offline no Desktop (exposto via IPC `veltron:voz-estado`), mas **ainda não está ligado à interface** (o botão de microfone no chat usa a `SpeechRecognition` do navegador). Quando os binários e modelos (~200 MB) são colocados em `userData/voz/` ou `voz/`, o módulo reconhece:

@@ -260,25 +260,82 @@ carregarProjetos();
 const btnAtualizar = document.getElementById("btnAtualizar");
 const btnAtualizarTexto = document.getElementById("btnAtualizarTexto");
 let urlAtualizacaoDisponivel = null;
+let estadoAtualizacao = "idle"; // "idle" | "disponivel" | "descarregando" | "pronto" | "erro"
+let versaoAtualizacaoDisponivel = null;
+let autoUpdateDisponivel = false;
+
+function aplicarEstadoBotaoAtualizar(dados) {
+  if (!btnAtualizar || !dados) return;
+  if (dados.estado === "disponivel" && dados.versao) {
+    estadoAtualizacao = "disponivel";
+    versaoAtualizacaoDisponivel = dados.versao;
+    if (dados.url) urlAtualizacaoDisponivel = dados.url;
+    if (typeof dados.automatico === "boolean") autoUpdateDisponivel = dados.automatico;
+    btnAtualizar.disabled = false;
+    if (btnAtualizarTexto) btnAtualizarTexto.textContent = `Atualizar · v${dados.versao}`;
+    btnAtualizar.title = autoUpdateDisponivel
+      ? `Clica para descarregar e instalar a v${dados.versao} dentro do Veltron`
+      : `Nova versão v${dados.versao} disponível (abrir página de download)`;
+    btnAtualizar.hidden = false;
+  } else if (dados.estado === "descarregando") {
+    estadoAtualizacao = "descarregando";
+    const pct = Number.isFinite(dados.progresso) ? dados.progresso : 0;
+    btnAtualizar.disabled = true;
+    if (btnAtualizarTexto) btnAtualizarTexto.textContent = `A baixar · ${pct}%`;
+    btnAtualizar.hidden = false;
+  } else if (dados.estado === "pronto") {
+    estadoAtualizacao = "pronto";
+    const v = dados.versao || versaoAtualizacaoDisponivel || "";
+    btnAtualizar.disabled = false;
+    if (btnAtualizarTexto) btnAtualizarTexto.textContent = v ? `Reiniciar e instalar · v${v}` : "Reiniciar e instalar";
+    btnAtualizar.title = "Atualização pronta. Clica para reiniciar e instalar.";
+    btnAtualizar.hidden = false;
+    mostrarAviso("Atualização descarregada! Clica em 'Reiniciar e instalar'.");
+  } else if (dados.estado === "erro") {
+    estadoAtualizacao = "erro";
+    btnAtualizar.disabled = false;
+    if (btnAtualizarTexto) {
+      btnAtualizarTexto.textContent = versaoAtualizacaoDisponivel
+        ? `Tentar novamente · v${versaoAtualizacaoDisponivel}`
+        : "Tentar novamente";
+    }
+    btnAtualizar.hidden = false;
+    if (dados.erro) mostrarAviso(dados.erro, "erro");
+  }
+}
 
 async function verificarAtualizacaoDesktop() {
   if (!window.veltron?.verificarAtualizacao || !btnAtualizar) return;
   try {
     const res = await window.veltron.verificarAtualizacao();
     if (res?.disponivel && res.versao) {
-      urlAtualizacaoDisponivel = res.url || null;
-      if (btnAtualizarTexto) btnAtualizarTexto.textContent = `Atualizar · v${res.versao}`;
-      btnAtualizar.title = `Nova versão v${res.versao} disponível (atual: v${res.versaoAtual})`;
-      btnAtualizar.hidden = false;
+      aplicarEstadoBotaoAtualizar({
+        estado: "disponivel",
+        versao: res.versao,
+        url: res.url || null,
+        automatico: Boolean(res.automatico),
+      });
     }
   } catch {}
 }
 
-btnAtualizar?.addEventListener("click", () => {
+btnAtualizar?.addEventListener("click", async () => {
+  if (estadoAtualizacao === "pronto" && window.veltron?.instalarAtualizacao) {
+    await window.veltron.instalarAtualizacao();
+    return;
+  }
+  if (autoUpdateDisponivel && window.veltron?.baixarAtualizacao) {
+    const res = await window.veltron.baixarAtualizacao();
+    if (res?.fallback) {
+      window.veltron?.abrirAtualizacao?.(res.url || urlAtualizacaoDisponivel);
+    }
+    return;
+  }
   window.veltron?.abrirAtualizacao?.(urlAtualizacaoDisponivel);
 });
 
 if (window.veltron?.isDesktop) {
+  window.veltron?.aoEstadoAtualizacao?.(aplicarEstadoBotaoAtualizar);
   verificarAtualizacaoDesktop();
 }
 

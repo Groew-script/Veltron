@@ -354,6 +354,81 @@ ipcMain.handle("veltron:projeto-remover", (_evento, id) => {
 const REPO_ATUALIZACOES = "Groew-script/Veltron";
 const PREFIXO_RELEASE_SEGURA = `https://github.com/${REPO_ATUALIZACOES}/`;
 
+let autoUpdater = null;
+let autoUpdateAtivo = false;
+let atualizacaoBaixada = false;
+
+function enviarEstadoAtualizacao(dados) {
+  if (janelaPrincipal && !janelaPrincipal.isDestroyed()) {
+    janelaPrincipal.webContents.send("veltron:atualizacao-estado", dados);
+  }
+}
+
+function podeAutoAtualizar() {
+  return Boolean(app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR);
+}
+
+function configurarAutoUpdater() {
+  if (!podeAutoAtualizar()) return;
+  try {
+    ({ autoUpdater } = require("electron-updater"));
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdateAtivo = true;
+
+    autoUpdater.on("checking-for-update", () => {
+      enviarEstadoAtualizacao({ estado: "verificando" });
+    });
+
+    autoUpdater.on("update-available", (info) => {
+      const versao = String(info?.version || "").replace(/^v/i, "");
+      const url = versao
+        ? `${PREFIXO_RELEASE_SEGURA}releases/tag/v${versao}`
+        : `${PREFIXO_RELEASE_SEGURA}releases/latest`;
+      enviarEstadoAtualizacao({
+        estado: "disponivel",
+        versao,
+        versaoAtual: app.getVersion(),
+        url,
+        automatico: true,
+      });
+    });
+
+    autoUpdater.on("update-not-available", () => {
+      enviarEstadoAtualizacao({
+        estado: "atualizado",
+        versaoAtual: app.getVersion(),
+      });
+    });
+
+    autoUpdater.on("download-progress", (p) => {
+      enviarEstadoAtualizacao({
+        estado: "descarregando",
+        progresso: Math.max(0, Math.min(100, Math.round(p?.percent || 0))),
+      });
+    });
+
+    autoUpdater.on("update-downloaded", (info) => {
+      atualizacaoBaixada = true;
+      enviarEstadoAtualizacao({
+        estado: "pronto",
+        versao: String(info?.version || "").replace(/^v/i, ""),
+      });
+    });
+
+    autoUpdater.on("error", (erro) => {
+      enviarEstadoAtualizacao({
+        estado: "erro",
+        erro: erro?.message || "Falha ao verificar ou descarregar atualização.",
+      });
+    });
+  } catch (erro) {
+    console.warn("autoUpdater indisponível:", erro?.message || erro);
+    autoUpdater = null;
+    autoUpdateAtivo = false;
+  }
+}
+
 function compararVersoes(a, b) {
   const pa = String(a || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
   const pb = String(b || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
@@ -368,24 +443,69 @@ function compararVersoes(a, b) {
 
 ipcMain.handle("veltron:verificar-atualizacao", async () => {
   const versaoAtual = app.getVersion();
+  if (autoUpdateAtivo && autoUpdater) {
+    try {
+      const resultado = await autoUpdater.checkForUpdates();
+      const remota = String(resultado?.updateInfo?.version || "").replace(/^v/i, "");
+      if (remota && compararVersoes(remota, versaoAtual) > 0) {
+        return {
+          disponivel: true,
+          versao: remota,
+          versaoAtual,
+          automatico: true,
+          url: `${PREFIXO_RELEASE_SEGURA}releases/tag/v${remota}`,
+        };
+      }
+      return { disponivel: false, versaoAtual, automatico: true };
+    } catch {
+      return { disponivel: false, versaoAtual, offline: true, automatico: true };
+    }
+  }
+
   try {
     const res = await fetch(`https://api.github.com/repos/${REPO_ATUALIZACOES}/releases/latest`, {
       headers: { Accept: "application/vnd.github+json", "User-Agent": `Veltron/${versaoAtual}` },
       signal: AbortSignal.timeout(8000),
     });
-    if (!res.ok) return { disponivel: false, versaoAtual };
+    if (!res.ok) return { disponivel: false, versaoAtual, automatico: false };
     const dados = await res.json();
     const remota = String(dados.tag_name || "").replace(/^v/i, "");
     const url = typeof dados.html_url === "string" && dados.html_url.startsWith(PREFIXO_RELEASE_SEGURA)
       ? dados.html_url
       : `${PREFIXO_RELEASE_SEGURA}releases/latest`;
     if (remota && compararVersoes(remota, versaoAtual) > 0) {
-      return { disponivel: true, versao: remota, versaoAtual, url };
+      return { disponivel: true, versao: remota, versaoAtual, url, automatico: false };
     }
-    return { disponivel: false, versaoAtual };
+    return { disponivel: false, versaoAtual, automatico: false };
   } catch {
-    return { disponivel: false, versaoAtual, offline: true };
+    return { disponivel: false, versaoAtual, offline: true, automatico: false };
   }
+});
+
+ipcMain.handle("veltron:baixar-atualizacao", async () => {
+  if (!autoUpdateAtivo || !autoUpdater) {
+    return { ok: false, fallback: true, url: `${PREFIXO_RELEASE_SEGURA}releases/latest` };
+  }
+  try {
+    enviarEstadoAtualizacao({ estado: "descarregando", progresso: 0 });
+    await autoUpdater.downloadUpdate();
+    return { ok: true };
+  } catch (erro) {
+    enviarEstadoAtualizacao({
+      estado: "erro",
+      erro: erro?.message || "Falha ao descarregar atualização.",
+    });
+    return { ok: false, erro: erro?.message || "Falha ao descarregar atualização." };
+  }
+});
+
+ipcMain.handle("veltron:instalar-atualizacao", () => {
+  if (!autoUpdateAtivo || !autoUpdater || !atualizacaoBaixada) {
+    return { ok: false, erro: "Nenhuma atualização descarregada para instalar." };
+  }
+  estaASair = true;
+  autoUpdater.quitAndInstall(false, true);
+  return { ok: true };
 });
 
 ipcMain.handle("veltron:abrir-atualizacao", async (_evento, url) => {
@@ -472,6 +592,7 @@ app.whenReady().then(async () => {
 
     const porta = await iniciarServidorEmbutido();
     configurarSegurancaSessao(`http://127.0.0.1:${porta}`);
+    configurarAutoUpdater();
     criarJanela(porta);
     criarTray();
 

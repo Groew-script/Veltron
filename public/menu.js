@@ -620,33 +620,85 @@
       if (window.veltron?.verificarAtualizacao) {
         const versaoTexto = el("small", { texto: "A obter versão..." });
         window.veltron.versao?.().then((v) => {
-          versaoTexto.textContent = `Versão instalada: v${v || "2.1.0"}`;
+          versaoTexto.textContent = `Versão instalada: v${v || "2.2.0"}`;
         }).catch(() => { versaoTexto.textContent = "Versão instalada: desconhecida"; });
+
+        let faseBtn = "verificar"; // "verificar" | "baixar" | "instalar" | "abrir"
+        let urlFallback = null;
 
         const btnCheck = el("button", {
           classe: "btn-ghost",
           type: "button",
           texto: "Verificar atualizações",
           onclick: async () => {
+            if (faseBtn === "instalar" && window.veltron?.instalarAtualizacao) {
+              await window.veltron.instalarAtualizacao();
+              return;
+            }
+            if (faseBtn === "baixar" && window.veltron?.baixarAtualizacao) {
+              btnCheck.disabled = true;
+              btnCheck.textContent = "A baixar · 0%";
+              const r = await window.veltron.baixarAtualizacao();
+              if (r?.fallback) {
+                btnCheck.disabled = false;
+                window.veltron.abrirAtualizacao?.(r.url || urlFallback);
+              }
+              return;
+            }
+            if (faseBtn === "abrir") {
+              window.veltron.abrirAtualizacao?.(urlFallback);
+              return;
+            }
+
             btnCheck.disabled = true;
             btnCheck.textContent = "A verificar...";
             try {
               const res = await window.veltron.verificarAtualizacao();
               if (res?.disponivel && res.versao) {
-                mostrarAviso(`Nova versão v${res.versao} disponível!`);
-                window.veltron.abrirAtualizacao?.(res.url);
+                urlFallback = res.url || null;
+                if (res.automatico && window.veltron?.baixarAtualizacao) {
+                  faseBtn = "baixar";
+                  btnCheck.disabled = false;
+                  btnCheck.textContent = `Atualizar para v${res.versao}`;
+                  mostrarAviso(`Nova versão v${res.versao} disponível! Clica para descarregar e instalar.`);
+                } else {
+                  faseBtn = "abrir";
+                  btnCheck.disabled = false;
+                  btnCheck.textContent = `Abrir download v${res.versao}`;
+                  mostrarAviso(`Nova versão v${res.versao} disponível!`);
+                  window.veltron.abrirAtualizacao?.(res.url);
+                }
               } else if (res?.offline) {
                 mostrarAviso("Sem ligação para verificar atualizações.", "erro");
+                btnCheck.disabled = false;
+                btnCheck.textContent = "Verificar atualizações";
               } else {
-                mostrarAviso(`Já estás na versão mais recente (v${res?.versaoAtual || "2.1.0"}).`);
+                mostrarAviso(`Já estás na versão mais recente (v${res?.versaoAtual || "2.2.0"}).`);
+                btnCheck.disabled = false;
+                btnCheck.textContent = "Verificar atualizações";
               }
             } catch {
               mostrarAviso("Não foi possível verificar atualizações.", "erro");
-            } finally {
               btnCheck.disabled = false;
               btnCheck.textContent = "Verificar atualizações";
             }
           },
+        });
+
+        window.veltron.aoEstadoAtualizacao?.((dados) => {
+          if (!dados) return;
+          if (dados.estado === "descarregando") {
+            btnCheck.disabled = true;
+            btnCheck.textContent = `A baixar · ${dados.progresso || 0}%`;
+          } else if (dados.estado === "pronto") {
+            faseBtn = "instalar";
+            btnCheck.disabled = false;
+            btnCheck.textContent = "Reiniciar e instalar";
+          } else if (dados.estado === "erro") {
+            faseBtn = "baixar";
+            btnCheck.disabled = false;
+            btnCheck.textContent = "Tentar novamente";
+          }
         });
 
         const secaoAtualizacoes = el("section", { classe: "config-secao" }, [
