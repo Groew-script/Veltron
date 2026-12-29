@@ -27,6 +27,9 @@ const ARRANQUES_POR_MODO = {
   assistente: {
     titulo: "Como posso ajudar hoje?",
   },
+  engenheiro: {
+    titulo: "Bancada Veltron — Engenheiro",
+  },
   operador: {
     titulo: "Bancada Veltron — Operador",
   },
@@ -43,37 +46,49 @@ const titlebarModoBtn = document.getElementById("titlebarModoBtn");
 const titlebarModoLabel = document.getElementById("titlebarModoLabel");
 const titlebarModoMenu = document.getElementById("titlebarModoMenu");
 const composerContexto = document.getElementById("composerContexto");
+const composerSkills = document.getElementById("composerSkills");
 const listaProjetosSidebar = document.getElementById("listaProjetosSidebar");
 const btnNovoProjeto = document.getElementById("btnNovoProjeto");
 let escopoTexto = "";
 let periciaAutorizada = false;
+const skillsOperador = new Set();
 let projetosLista = [];
 let projetoAtivo = null;
-let modosDisponiveis = { operador: Boolean(window.veltron?.isDesktop) };
+let modosDisponiveis = {
+  engenheiro: true,
+  operador: Boolean(window.veltron?.isDesktop),
+};
+
+const ROTULOS_MODO = {
+  assistente: "Conversa",
+  engenheiro: "Engenheiro",
+  operador: "Operador",
+};
 
 function atualizarContextoComposer() {
   if (!composerContexto) return;
-  const sufixoOperador = modoAtual === "operador"
+  const sufixoModo = modoAtual === "operador"
     ? (periciaAutorizada ? "operador + perícia" : "operador")
-    : "conversa";
+    : (modoAtual === "engenheiro" ? "engenheiro" : "conversa");
   if (projetoAtivo) {
-    composerContexto.textContent = `Projeto · ${projetoAtivo.nome} · ${sufixoOperador}`;
+    composerContexto.textContent = `Projeto · ${projetoAtivo.nome} · ${sufixoModo}`;
     return;
   }
   if (modoAtual === "operador") {
     const escopo = obterEscopoLista();
     composerContexto.textContent = escopo.length
-      ? `Escopo · ${escopo.join(", ")} · ${sufixoOperador}`
-      : `Local · ${sufixoOperador}`;
+      ? `Escopo · ${escopo.join(", ")} · ${sufixoModo}`
+      : `Local · ${sufixoModo}`;
   } else {
-    composerContexto.textContent = "Local · conversa";
+    composerContexto.textContent = `Local · ${sufixoModo}`;
   }
 }
 
 function definirModo(novoModo) {
   if (novoModo === "operador" && !modosDisponiveis.operador) return;
+  if (novoModo === "engenheiro" && !modosDisponiveis.engenheiro) return;
   const anterior = modoAtual;
-  modoAtual = novoModo === "operador" ? "operador" : "assistente";
+  modoAtual = (novoModo === "operador" || novoModo === "engenheiro") ? novoModo : "assistente";
   if (modoAtual === "operador" && anterior !== "operador" && window.veltron?.isDesktop) {
     periciaAutorizada = true;
   }
@@ -82,13 +97,36 @@ function definirModo(novoModo) {
 
 function sincronizarUIModo() {
   document.body.classList.toggle("modo-operador", modoAtual === "operador");
-  if (titlebarModoLabel) titlebarModoLabel.textContent = modoAtual === "operador" ? "Operador" : "Conversa";
+  document.body.classList.toggle("modo-engenheiro", modoAtual === "engenheiro");
+  if (titlebarModoLabel) titlebarModoLabel.textContent = ROTULOS_MODO[modoAtual] || "Conversa";
   titlebarModoMenu?.querySelectorAll("button[data-titlebar-modo]").forEach((b) => {
-    b.classList.toggle("ativo", b.dataset.titlebarModo === modoAtual);
+    const m = b.dataset.titlebarModo;
+    b.classList.toggle("ativo", m === modoAtual);
+    if (m === "operador") b.disabled = !modosDisponiveis.operador;
+    if (m === "engenheiro") b.disabled = !modosDisponiveis.engenheiro;
   });
+  if (composerSkills) {
+    composerSkills.hidden = modoAtual !== "operador";
+  }
   atualizarContextoComposer();
   atualizarArranquesPorModo();
 }
+
+composerSkills?.querySelectorAll("button[data-skill]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const id = btn.dataset.skill;
+    if (!id) return;
+    if (skillsOperador.has(id)) {
+      skillsOperador.delete(id);
+      btn.classList.remove("ativo");
+      btn.setAttribute("aria-pressed", "false");
+    } else {
+      skillsOperador.add(id);
+      btn.classList.add("ativo");
+      btn.setAttribute("aria-pressed", "true");
+    }
+  });
+});
 
 function renderizarProjetosSidebar() {
   if (!listaProjetosSidebar) return;
@@ -469,10 +507,12 @@ async function carregarInfo() {
     if (!res.ok) return;
     const dados = await res.json();
     const nome = dados.nome || "Veltron";
-    if (Array.isArray(dados.modos) && !dados.modos.includes("operador")) {
-      modoAtual = "assistente";
-      modosDisponiveis.operador = false;
-      document.body.classList.remove("modo-operador");
+    if (Array.isArray(dados.modos)) {
+      modosDisponiveis.engenheiro = dados.modos.includes("engenheiro");
+      modosDisponiveis.operador = dados.modos.includes("operador");
+      if (modoAtual === "operador" && !modosDisponiveis.operador) modoAtual = "assistente";
+      if (modoAtual === "engenheiro" && !modosDisponiveis.engenheiro) modoAtual = "assistente";
+      sincronizarUIModo();
     }
     document.title = `${nome} — Assistente pessoal`;
     const headerStrong = document.querySelector(".header-info strong");
@@ -726,6 +766,7 @@ async function enviarMensagem(textoOpcional) {
         anexos: anexosParaEnviar,
         historico: historico.slice(-20),
         modo: modoAtual,
+        skills: modoAtual === "operador" ? Array.from(skillsOperador) : [],
         escopo: obterEscopoLista(),
         sessaoId: SESSAO_ID,
         periciaAutorizada: modoAtual === "operador" && periciaAutorizada,

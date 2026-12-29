@@ -110,6 +110,12 @@ function validarPedidoDeChat(req, res) {
 
   const periciaAutorizada = CAPACIDADES.pericia && req.body?.periciaAutorizada === true;
   const confirmacaoLimpeza = CAPACIDADES.execucao && req.body?.confirmacaoLimpeza === true;
+  const skills = Array.isArray(req.body?.skills)
+    ? req.body.skills
+        .filter((s) => typeof s === "string" && s.trim())
+        .map((s) => s.trim().slice(0, 64))
+        .slice(0, 10)
+    : [];
 
   let raizLeitura = CAPACIDADES.leituraRaiz;
   let contextoProjeto = "";
@@ -136,6 +142,7 @@ function validarPedidoDeChat(req, res) {
     mensagem: contextoProjeto ? `${contextoProjeto}${mensagemFinal}` : mensagemFinal,
     historico,
     modo,
+    skills,
     escopo,
     sessaoId,
     periciaAutorizada,
@@ -162,9 +169,10 @@ app.get("/api/info", (req, res) => {
 app.post("/api/chat", async (req, res) => {
   const validado = validarPedidoDeChat(req, res);
   if (!validado) return;
-  const { mensagem, historico, modo, escopo, sessaoId, periciaAutorizada, confirmacaoLimpeza, raizLeitura } = validado;
+  const { mensagem, historico, modo, skills, escopo, sessaoId, periciaAutorizada, confirmacaoLimpeza, raizLeitura } = validado;
   const contextoFerramenta = {
     modo,
+    skills,
     escopo,
     perfisAtivos: modo === "operador" ? PERFIS_OPERADOR : [],
     sessaoId,
@@ -178,6 +186,7 @@ app.post("/api/chat", async (req, res) => {
     const resposta = await perguntar(mensagem, {
       historico,
       modo,
+      skills,
       periciaAutorizada,
       capacidades: CAPACIDADES,
       contextoFerramenta,
@@ -197,9 +206,10 @@ app.post("/api/chat", async (req, res) => {
 app.post("/api/chat/stream", async (req, res) => {
   const validado = validarPedidoDeChat(req, res);
   if (!validado) return;
-  const { mensagem, historico, modo, escopo, sessaoId, periciaAutorizada, confirmacaoLimpeza, raizLeitura } = validado;
+  const { mensagem, historico, modo, skills, escopo, sessaoId, periciaAutorizada, confirmacaoLimpeza, raizLeitura } = validado;
   const contextoFerramenta = {
     modo,
+    skills,
     escopo,
     perfisAtivos: modo === "operador" ? PERFIS_OPERADOR : [],
     sessaoId,
@@ -239,6 +249,7 @@ app.post("/api/chat/stream", async (req, res) => {
         signal: controlador.signal,
         historico,
         modo,
+        skills,
         periciaAutorizada,
         capacidades: CAPACIDADES,
         contextoFerramenta,

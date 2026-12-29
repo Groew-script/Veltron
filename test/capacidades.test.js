@@ -8,7 +8,7 @@ const { executarFerramenta } = require("../src/ferramentas");
 test("capacidades: web restringe modos, leitura em estudo/ e bloqueia execução", () => {
   const web = obterCapacidades(false);
   assert.equal(web.desktop, false);
-  assert.deepEqual(web.modos, ["assistente"]);
+  assert.deepEqual(web.modos, ["assistente", "engenheiro"]);
   assert.equal(web.execucao, false);
   assert.equal(web.pericia, false);
   assert.equal(web.leituraRaiz, path.join(process.cwd(), "estudo"));
@@ -17,19 +17,35 @@ test("capacidades: web restringe modos, leitura em estudo/ e bloqueia execução
   assert.equal(modo.nome, "assistente");
   assert.ok(!modo.tools.some((t) => t.name === "executar_comando"));
   assert.ok(!modo.tools.some((t) => t.name === "diagnosticar_sistema"));
+
+  const modoEng = obterModo("engenheiro", { capacidades: web, skills: ["sec-ai-llm"] });
+  assert.equal(modoEng.nome, "engenheiro");
+  assert.deepEqual(modoEng.skillsAtivas, []);
+  assert.ok(!modoEng.tools.some((t) => t.name === "executar_comando"));
+  assert.ok(!modoEng.tools.some((t) => t.name === "diagnosticar_sistema"));
 });
 
 test("capacidades: desktop libera operador e execução", () => {
   const desktop = obterCapacidades(true);
   assert.equal(desktop.desktop, true);
-  assert.deepEqual(desktop.modos, ["assistente", "operador"]);
+  assert.deepEqual(desktop.modos, ["assistente", "engenheiro", "operador"]);
   assert.equal(desktop.execucao, true);
   assert.equal(desktop.pericia, true);
 
-  const modo = obterModo("operador", { capacidades: desktop, periciaAutorizada: true });
+  const modo = obterModo("operador", {
+    capacidades: desktop,
+    periciaAutorizada: true,
+    skills: ["sec-ai-llm", "sec-report"],
+  });
   assert.equal(modo.nome, "operador");
   assert.ok(modo.tools.some((t) => t.name === "executar_comando"));
   assert.ok(modo.tools.some((t) => t.name === "diagnosticar_sistema"));
+  assert.deepEqual(modo.skillsAtivas, [
+    "sec-attack-classes",
+    "sec-ai-llm",
+    "sec-desktop-ipc",
+    "sec-report",
+  ]);
 });
 
 test("capacidades: leitura web lê apenas estudo/ e bloqueia execução", async () => {

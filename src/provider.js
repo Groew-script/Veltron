@@ -182,6 +182,7 @@ function prepararPedidoGemini(texto, opcoes = {}, stream = false) {
   const configModo = obterModo(opcoes.modo, {
     periciaAutorizada: opcoes.periciaAutorizada === true,
     capacidades: opcoes.capacidades,
+    skills: opcoes.skills,
   });
   const instrucoesBase = opcoes.instrucoes ?? configModo.instrucoes ?? INSTRUCOES_DO_SISTEMA;
   const ctx = opcoes.contextoFerramenta;
@@ -191,9 +192,14 @@ function prepararPedidoGemini(texto, opcoes = {}, stream = false) {
       Array.isArray(ctx.escopo) && ctx.escopo.length > 0
         ? ctx.escopo.join(", ")
         : "(nenhum alvo externo definido)";
+    const skillsTxt =
+      Array.isArray(configModo.skillsAtivas) && configModo.skillsAtivas.length > 0
+        ? configModo.skillsAtivas.join(", ")
+        : "(nenhuma)";
     blocoSessao =
       `\n\n[ESTADO DA SESSÃO INFORMADO PELO SERVIDOR]\n` +
       `- modo: ${ctx.modo}\n` +
+      `- skills_ativas: ${skillsTxt}\n` +
       `- escopo_autorizado: ${escopoTxt}\n` +
       `- pericia_local_autorizada: ${ctx.periciaAutorizada === true ? "SIM (ferramentas diagnosticar_sistema e limpar_sistema estão ativas e disponíveis para usar)" : "NÃO"}\n` +
       `- confirmacao_limpeza: ${ctx.confirmacaoLimpeza === true ? "SIM" : "NÃO"}\n`;

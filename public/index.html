@@ -84,6 +84,7 @@
             </button>
             <div id="titlebarModoMenu" class="titlebar__menu" role="menu" hidden>
               <button type="button" class="titlebar__menu-item ativo" role="menuitem" data-titlebar-modo="assistente">Conversa</button>
+              <button type="button" class="titlebar__menu-item" role="menuitem" data-titlebar-modo="engenheiro">Engenheiro</button>
               <button type="button" class="titlebar__menu-item" role="menuitem" data-titlebar-modo="operador">Operador (com Perícia)</button>
             </div>
           </div>
@@ -126,6 +127,11 @@
           <footer class="chat__rodape">
         <form id="formulario" class="chat__formulario">
           <div id="composerContexto" class="composer-contexto" aria-live="polite">Local · conversa</div>
+          <div id="composerSkills" class="composer-skills" role="group" aria-label="Skills de foco" hidden>
+            <button type="button" class="skill-chip" data-skill="sec-client-cloud-data" aria-pressed="false">Web / Cloud / Dados</button>
+            <button type="button" class="skill-chip" data-skill="sec-ai-llm" aria-pressed="false">IA / LLM</button>
+            <button type="button" class="skill-chip" data-skill="sec-report" aria-pressed="false">Relatório</button>
+          </div>
           <textarea id="caixa" placeholder="Escreve para o Veltron..." rows="1" maxlength="2000" aria-label="Escreve a tua mensagem"></textarea>
           <div class="formulario__linha">
             <div class="formulario__ferramentas">

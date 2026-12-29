@@ -496,7 +496,7 @@
               "Modo ativo",
               el("small", { texto: "Assistente para conversa diária ou Operador para auditoria." }),
             ]),
-            criarSegmento([["assistente", "Assistente"], ["operador", "Operador"]], modoAtual, (v) => {
+            criarSegmento([["assistente", "Conversa"], ["engenheiro", "Engenheiro"], ["operador", "Operador"]], modoAtual, (v) => {
               Veltron.definirModo?.(v);
               extraOperador.hidden = v !== "operador";
               if (Veltron.obterPericia) checkPericia.checked = Boolean(Veltron.obterPericia());

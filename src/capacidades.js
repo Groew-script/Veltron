@@ -12,7 +12,7 @@ function obterCapacidades(desktop = DESKTOP, raizProjeto = process.cwd()) {
   if (desktop) {
     return {
       desktop: true,
-      modos: ["assistente", "operador"],
+      modos: ["assistente", "engenheiro", "operador"],
       leituraRaiz: raiz,
       execucao: true,
       pericia: true,
@@ -21,7 +21,7 @@ function obterCapacidades(desktop = DESKTOP, raizProjeto = process.cwd()) {
 
   return {
     desktop: false,
-    modos: ["assistente"],
+    modos: ["assistente", "engenheiro"],
     leituraRaiz: path.join(raiz, "estudo"),
     execucao: false,
     pericia: false,
