@@ -44,7 +44,7 @@
    ```bash
    npm install
    ```
-3. (Para a versão Web ou desenvolvimento) Copie `.env.example` para `.env` e adicione a sua chave:
+3. (Para a versão Web ou Desktop) Copie `.env.example` para `.env` e adicione a sua chave:
    ```env
    GEMINI_API_KEY=sua_chave_aqui
    ```
