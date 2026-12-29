@@ -1075,8 +1075,8 @@ button,
 
 .terminal-marca__cursor {
   display: inline-block;
-  width: 0.55em;
-  height: 1.1em;
+  width: 0.42em;
+  height: 0.78em;
   margin-left: 0.12em;
   border-radius: 2px;
   background: var(--accent);
@@ -1232,8 +1232,7 @@ button,
 }
 
 #caixa:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: none;
 }
 
 #caixa::placeholder {
