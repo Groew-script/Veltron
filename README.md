@@ -1,6 +1,6 @@
 # Veltron
 
-> **Versão v2.1.0** — Assistente de segurança, engenharia e estudo estilo bancada de trabalho, com versão **Desktop (Electron)** e versão **Web local de estudo**.
+> **Versão v2.2.0** — Assistente de segurança, engenharia e estudo estilo bancada de trabalho, com versão **Desktop (Electron)** e versão **Web local de estudo**.
 
 ---
 
@@ -19,7 +19,7 @@
 
 ## 1. Para utilizadores finais (Desktop)
 
-1. Aceda à secção **Releases** do repositório no GitHub e descarregue o instalador `Veltron Setup 2.1.0.exe` (ou o executável portable `Veltron 2.1.0.exe`).
+1. Aceda à secção **Releases** do repositório no GitHub e descarregue o instalador `Veltron Setup 2.2.0.exe` (ou o executável portable `Veltron 2.2.0.exe`).
 2. Instale e abra o **Veltron**.
 3. Na primeira execução, insira a sua chave da API do Google Gemini (`GEMINI_API_KEY`) no ecrã guiado com ilustração — ela é cifrada com o cofre do sistema operativo (`safeStorage` / DPAPI) e guardada localmente em `userData/chave.bin` (pode atualizá-la ou removê-la a qualquer momento em **Configurações**).
 4. Use a secção **Projetos** na sidebar para criar uma nova pasta no computador ou importar uma pasta existente.
@@ -53,15 +53,14 @@
    - **Desktop (Electron):** `npm run desktop`.
 
 ### Modos disponíveis
-- **Assistente** (Web e Desktop): conversa, memória local e leitura segura (restrita a `estudo/` na Web; projeto no Desktop).
-- **Operador** (apenas Desktop): investigação em fases, escopo selado no servidor, allowlist de binários via `execFile`, proteção SSRF em `ler_url`, registo de evidências com hash SHA-256 no rail lateral (com exportação de relatório em `.md`) e estado persistido pelo código em `userData/investigacoes/<id>.json`.
-- **Perícia / Perfil Sistema Windows** (apenas Desktop, mediante token de sessão): scripts PowerShell fixos em `scripts/sistema/` com saída JSON (`disco`, `processos`, `arranque`, `tarefas`, `servicos`, `dispositivos`) e limpeza com `-DryRun` obrigatório + confirmação explícita (`limpar_temp`, `caches_navegador`, `lixeira`).
+- **Conversa / Assistente** (Web e Desktop): conversa, memória local e leitura segura (restrita a `estudo/` na Web; pasta do projeto selecionado em **Projetos** no Desktop).
+- **Operador (com Perícia)** (apenas Desktop): ao selecionar **Operador**, ativa automaticamente investigação em fases, escopo selado no servidor, allowlist de binários via `execFile`, proteção SSRF em `ler_url`, registo de evidências com hash SHA-256 no rail lateral (com exportação de relatório em `.md`), estado persistido pelo código em `userData/investigacoes/<id>.json` e **Perícia / Sistema Windows** (`scripts/sistema/` — diagnóstico e limpeza com `-DryRun` obrigatório + confirmação explícita). A permissão de Perícia pode ser desativada manualmente em **Configurações → Modo de operação (Desktop)**.
 
-### Interface e novidades (v2.1.0)
-- **Ecrã inicial limpo** (Web e Desktop): monograma `V` e saudação sobre o composer flutuante com barra de contexto real (`Local · conversa`, `Local · operador` ou `Projeto · <nome>`).
-- **Sidebar estilo bancada** (Web e Desktop): `+ Nova conversa`, **Lembretes**, **Anotações**, **Auditoria** (Desktop), **Projetos** (Desktop — criar/importar/remover pastas reais), **Conversas** (com menu `⋯` e confirmação estilizada para eliminar) e **Configurações** no rodapé.
-- **Pop-up de Configurações redesenhado**: cards agrupados para **Aparência** (tema escuro/claro, tamanho do texto), **Escrita** (switch `Enviar com Enter`), **Modo de operação** (Desktop), **Chave da API Gemini** (Desktop — badge de estado, ilustração e mostrar/ocultar), **Atualizações** (Desktop) e **Dados deste navegador**.
-- **Casca Desktop**: titlebar integrada (`titleBarOverlay`) com seletor de modos, persistência de tema sem flash no arranque (`userData/veltron.json`) e ecrã inicial de chave da API com ilustração e botão mostrar/ocultar.
+### Interface e novidades (v2.2.0)
+- **Integração automática de Projetos com as ferramentas (Desktop):** ao criar ou selecionar uma pasta em **Projetos**, o caminho é enviado para o servidor (validado como diretório absoluto existente) e passa a ser a `raizLeitura` de `listar_ficheiros` e `ler_ficheiro`, permitindo que o Veltron atue diretamente sobre o projeto selecionado. Na Web continua restrito a `estudo/`.
+- **Operador + Perícia unificados no fluxo Desktop:** menu de modos simplificado apenas com **Conversa** e **Operador (com Perícia)** (removidos os placeholders desativados *Engenheiro* e *Perícia*). Ao ativar o modo **Operador**, a perícia local é ligada automaticamente e sincronizada com o estado em **Configurações**.
+- **Barra de contexto mais clara:** o composer exibe em tempo real o contexto ativo (`Local · conversa`, `Local · operador + perícia` ou `Projeto · <nome> · operador + perícia`).
+- **Correções de estabilidade:** corrigido `ReferenceError` em `adicionarToolCard` (`public/app.js`) ao executar ferramentas no modo Operador e garantidos os builds `dist/` atualizados com a correção dos listeners residuais (`escopoInput` / `modoSegmento`).
 
 ---
 
