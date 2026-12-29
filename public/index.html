@@ -97,8 +97,24 @@
     </aside>
 
     <main class="main-content">
-      <div class="titlebar" aria-hidden="true">
-        <span class="titlebar__titulo">VELTRON</span>
+      <div class="titlebar">
+        <div class="titlebar__esquerda">
+          <span class="titlebar__v" aria-hidden="true">V</span>
+          <span class="titlebar__titulo">Veltron</span>
+          <div class="titlebar__modo-wrap">
+            <button id="titlebarModoBtn" class="titlebar__modo" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="titlebarModoMenu">
+              <span id="titlebarModoLabel">Conversa</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div id="titlebarModoMenu" class="titlebar__menu" role="menu" hidden>
+              <button type="button" class="titlebar__menu-item ativo" role="menuitem" data-titlebar-modo="assistente">Conversa</button>
+              <button type="button" class="titlebar__menu-item" role="menuitem" data-titlebar-modo="operador">Operador</button>
+              <button type="button" class="titlebar__menu-item" role="menuitem" disabled title="requer executor — fase futura">Engenheiro</button>
+              <button type="button" class="titlebar__menu-item" role="menuitem" disabled title="requer executor — fase futura">Perícia</button>
+            </div>
+          </div>
+        </div>
+        <div class="titlebar__acoes" aria-hidden="true"></div>
       </div>
       <header class="chat-header">
         <div class="header-info">
@@ -122,7 +138,7 @@
           <div id="sugestoes" class="sugestoes" aria-label="Sugestões de conversa">
             <div class="empty-state">
               <div class="terminal-marca" aria-hidden="true">
-                <span class="terminal-marca__v">V</span><span class="terminal-marca__cursor" aria-hidden="true"></span>
+                <span class="terminal-marca__v">V</span>
               </div>
               <h2 class="empty-state__titulo">Como posso ajudar hoje?</h2>
               <p class="empty-state__sub">Analisa código, revê arquitetura, audita segurança ou organiza o teu trabalho.</p>
@@ -145,6 +161,7 @@
 
           <footer class="chat__rodape">
         <form id="formulario" class="chat__formulario">
+          <div id="composerContexto" class="composer-contexto" aria-live="polite">Local · conversa</div>
           <textarea id="caixa" placeholder="Escreve para o Veltron..." rows="1" maxlength="2000" aria-label="Escreve a tua mensagem"></textarea>
           <div class="formulario__linha">
             <div class="formulario__ferramentas">
@@ -155,7 +172,7 @@
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
               </button>
             </div>
-            <span class="composer-mode" title="Disponível na versão desktop">Modo Estudo</span>
+            <span class="composer-mode" title="Disponível na versão desktop">Gemini</span>
             <div class="formulario__acoes">
               <button class="composer-tool microfone" id="microfoneBtn" type="button" aria-label="Ditado por voz" title="Ditado por voz" hidden>
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
@@ -203,8 +220,15 @@
   </div>
   <div class="painel-fundo" id="confirmFundo" hidden>
     <section class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitulo" aria-describedby="confirmTexto">
-      <h2 id="confirmTitulo" class="confirm-dialog__titulo">Confirmar ação</h2>
-      <p id="confirmTexto" class="confirm-dialog__texto"></p>
+      <div class="confirm-dialog__head">
+        <span class="confirm-dialog__icone" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+        </span>
+        <div class="confirm-dialog__info">
+          <h2 id="confirmTitulo" class="confirm-dialog__titulo">Confirmar ação</h2>
+          <p id="confirmTexto" class="confirm-dialog__texto"></p>
+        </div>
+      </div>
       <div class="confirm-dialog__acoes">
         <button type="button" class="btn-ghost" id="confirmCancelar">Cancelar</button>
         <button type="button" class="btn-primario" id="confirmOk">Confirmar</button>

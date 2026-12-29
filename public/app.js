@@ -72,17 +72,78 @@ function atualizarArranquesPorModo() {
   });
 }
 
+const titlebarModoBtn = document.getElementById("titlebarModoBtn");
+const titlebarModoLabel = document.getElementById("titlebarModoLabel");
+const titlebarModoMenu = document.getElementById("titlebarModoMenu");
+const composerContexto = document.getElementById("composerContexto");
+
+function atualizarContextoComposer() {
+  if (!composerContexto) return;
+  if (modoAtual === "operador") {
+    const escopo = obterEscopoLista();
+    composerContexto.textContent = escopo.length ? `Escopo · ${escopo.join(", ")}` : "Local · operador";
+  } else {
+    composerContexto.textContent = "Local · conversa";
+  }
+}
+
+function sincronizarUIModo() {
+  document.body.classList.toggle("modo-operador", modoAtual === "operador");
+  modoSegmento?.querySelectorAll("button[data-modo]").forEach((b) => {
+    const ativo = b.dataset.modo === modoAtual;
+    b.classList.toggle("ativo", ativo);
+    b.setAttribute("aria-pressed", ativo ? "true" : "false");
+  });
+  if (operadorConfig) operadorConfig.hidden = modoAtual !== "operador";
+  if (titlebarModoLabel) titlebarModoLabel.textContent = modoAtual === "operador" ? "Operador" : "Conversa";
+  titlebarModoMenu?.querySelectorAll("button[data-titlebar-modo]").forEach((b) => {
+    b.classList.toggle("ativo", b.dataset.titlebarModo === modoAtual);
+  });
+  atualizarContextoComposer();
+  atualizarArranquesPorModo();
+}
+
+function fecharMenuModoTitlebar() {
+  if (!titlebarModoMenu || !titlebarModoBtn) return;
+  titlebarModoMenu.hidden = true;
+  titlebarModoBtn.setAttribute("aria-expanded", "false");
+}
+
+titlebarModoBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (!titlebarModoMenu) return;
+  const abrir = titlebarModoMenu.hidden;
+  titlebarModoMenu.hidden = !abrir;
+  titlebarModoBtn.setAttribute("aria-expanded", abrir ? "true" : "false");
+});
+
+titlebarModoMenu?.querySelectorAll("button[data-titlebar-modo]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (btn.disabled) return;
+    modoAtual = btn.dataset.titlebarModo === "operador" ? "operador" : "assistente";
+    sincronizarUIModo();
+    fecharMenuModoTitlebar();
+  });
+});
+
+document.addEventListener("click", (e) => {
+  if (titlebarModoMenu && !titlebarModoMenu.hidden && !titlebarModoMenu.contains(e.target) && !titlebarModoBtn?.contains(e.target)) {
+    fecharMenuModoTitlebar();
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && titlebarModoMenu && !titlebarModoMenu.hidden) {
+    fecharMenuModoTitlebar();
+  }
+});
+
+escopoInput?.addEventListener("input", atualizarContextoComposer);
+
 modoSegmento?.querySelectorAll("button[data-modo]").forEach((btn) => {
   btn.addEventListener("click", () => {
     modoAtual = btn.dataset.modo === "operador" ? "operador" : "assistente";
-    document.body.classList.toggle("modo-operador", modoAtual === "operador");
-    modoSegmento.querySelectorAll("button[data-modo]").forEach((b) => {
-      const ativo = b.dataset.modo === modoAtual;
-      b.classList.toggle("ativo", ativo);
-      b.setAttribute("aria-pressed", ativo ? "true" : "false");
-    });
-    if (operadorConfig) operadorConfig.hidden = modoAtual !== "operador";
-    atualizarArranquesPorModo();
+    sincronizarUIModo();
   });
 });
 
@@ -522,15 +583,28 @@ function renderizarListaConversasSidebar() {
     titulo.setAttribute("aria-label", `Abrir conversa: ${conversa.titulo}`);
     titulo.addEventListener("click", () => abrirConversa(conversa.id));
 
-    const nova = document.createElement("button");
-    nova.type = "button";
-    nova.className = "sidebar-conversa__novo";
-    nova.textContent = "+";
-    nova.title = "Nova conversa";
-    nova.setAttribute("aria-label", "Nova conversa");
-    nova.addEventListener("click", () => novaConversa());
+    const opcoes = document.createElement("button");
+    opcoes.type = "button";
+    opcoes.className = "sidebar-conversa__novo";
+    opcoes.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+    opcoes.title = "Opções da conversa";
+    opcoes.setAttribute("aria-label", `Opções da conversa: ${conversa.titulo}`);
+    opcoes.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const ok = await confirmarAcao(
+        "Eliminar conversa",
+        `Queres eliminar "${conversa.titulo}"? Esta ação não pode ser desfeita.`,
+        { textoConfirmar: "Eliminar", perigo: true }
+      );
+      if (!ok) return;
+      if (!apagarConversa(conversa.id)) {
+        mostrarAviso("Espera o Veltron acabar de responder.", "erro");
+      } else {
+        mostrarAviso("Conversa eliminada.");
+      }
+    });
 
-    item.append(titulo, nova);
+    item.append(titulo, opcoes);
     listaConversasSidebar.appendChild(item);
   });
 }

@@ -385,51 +385,71 @@
     });
 
     corpo.append(
-      el("p", { classe: "painel__titulo-secao", texto: "Aparência" }),
-      el("div", { classe: "opcao-config" }, [
-        el("span", { texto: "Tema" }),
-        criarSegmento([["escuro", "Escuro"], ["claro", "Claro"]], temaAtual, (v) => Veltron.aplicarTema(v)),
-      ]),
-      el("div", { classe: "opcao-config" }, [
-        el("span", { texto: "Tamanho do texto" }),
-        criarSegmento([["pequeno", "Pequeno"], ["medio", "Médio"], ["grande", "Grande"]], config.tamanhoTexto, (v) => {
-          config.tamanhoTexto = v;
-          Veltron.guardarConfig();
-        }),
-      ]),
-
-      el("p", { classe: "painel__titulo-secao", texto: "Escrita" }),
-      el("label", { classe: "opcao-config" }, [
-        el("span", {}, [
-          "Enviar com Enter",
-          el("small", { texto: "Desligado: o Enter muda de linha e envias com Ctrl + Enter." }),
+      el("section", { classe: "config-secao" }, [
+        el("p", { classe: "painel__titulo-secao", texto: "Aparência" }),
+        el("div", { classe: "config-card" }, [
+          el("div", { classe: "opcao-config" }, [
+            el("span", {}, [
+              "Tema",
+              el("small", { texto: "Escolhe entre o modo escuro ou claro." }),
+            ]),
+            criarSegmento([["escuro", "Escuro"], ["claro", "Claro"]], temaAtual, (v) => Veltron.aplicarTema(v)),
+          ]),
+          el("div", { classe: "opcao-config" }, [
+            el("span", {}, [
+              "Tamanho do texto",
+              el("small", { texto: "Ajusta o tamanho das mensagens no chat." }),
+            ]),
+            criarSegmento([["pequeno", "Pequeno"], ["medio", "Médio"], ["grande", "Grande"]], config.tamanhoTexto, (v) => {
+              config.tamanhoTexto = v;
+              Veltron.guardarConfig();
+            }),
+          ]),
         ]),
-        caixaEnter,
       ]),
 
-      el("p", { classe: "painel__titulo-secao", texto: "Dados deste navegador" }),
-      el("div", { classe: "painel__acoes" }, [
-        el("button", {
-          classe: "btn-perigo", type: "button", texto: "Apagar todas as conversas",
-          onclick: async () => {
-            const ok = await Veltron.confirmar("Apagar todas as conversas", "Esta ação remove todo o histórico guardado neste navegador.", { textoConfirmar: "Apagar tudo", perigo: true });
-            if (!ok) return;
-            if (Veltron.apagarTodasAsConversas()) mostrarAviso("Conversas apagadas.");
-            else mostrarAviso("Espera o Veltron acabar de responder.", "erro");
-          },
-        }),
-        el("button", {
-          classe: "btn-perigo", type: "button", texto: "Apagar lembretes e anotações",
-          onclick: async () => {
-            const ok = await Veltron.confirmar("Apagar lembretes e anotações", "Todos os lembretes e notas guardados neste navegador serão removidos.", { textoConfirmar: "Apagar tudo", perigo: true });
-            if (!ok) return;
-            guardar(CHAVE_LEMBRETES, []);
-            guardar(CHAVE_NOTAS, []);
-            mostrarAviso("Lembretes e anotações apagados.");
-          },
-        }),
+      el("section", { classe: "config-secao" }, [
+        el("p", { classe: "painel__titulo-secao", texto: "Escrita" }),
+        el("div", { classe: "config-card" }, [
+          el("label", { classe: "opcao-config opcao-config--interativa" }, [
+            el("span", {}, [
+              "Enviar com Enter",
+              el("small", { texto: "Desligado: Enter muda de linha e envias com Ctrl + Enter." }),
+            ]),
+            caixaEnter,
+          ]),
+        ]),
       ]),
-      el("small", { classe: "item-lista__sub", texto: "Tudo fica guardado só neste navegador. Se limpares os dados do navegador, perdes isto." })
+
+      el("section", { classe: "config-secao" }, [
+        el("p", { classe: "painel__titulo-secao", texto: "Dados deste navegador" }),
+        el("div", { classe: "config-card config-card--perigo" }, [
+          el("div", { classe: "config-card__corpo" }, [
+            el("div", { classe: "painel__acoes" }, [
+              el("button", {
+                classe: "btn-perigo", type: "button", texto: "Apagar todas as conversas",
+                onclick: async () => {
+                  const ok = await Veltron.confirmar("Apagar todas as conversas", "Esta ação remove todo o histórico guardado neste navegador.", { textoConfirmar: "Apagar tudo", perigo: true });
+                  if (!ok) return;
+                  if (Veltron.apagarTodasAsConversas()) mostrarAviso("Conversas apagadas.");
+                  else mostrarAviso("Espera o Veltron acabar de responder.", "erro");
+                },
+              }),
+              el("button", {
+                classe: "btn-perigo", type: "button", texto: "Apagar lembretes e anotações",
+                onclick: async () => {
+                  const ok = await Veltron.confirmar("Apagar lembretes e anotações", "Todos os lembretes e notas guardados neste navegador serão removidos.", { textoConfirmar: "Apagar tudo", perigo: true });
+                  if (!ok) return;
+                  guardar(CHAVE_LEMBRETES, []);
+                  guardar(CHAVE_NOTAS, []);
+                  mostrarAviso("Lembretes e anotações apagados.");
+                },
+              }),
+            ]),
+            el("small", { classe: "item-lista__sub", texto: "Tudo fica guardado localmente neste navegador. Se limpares os dados do navegador, perdes este histórico." }),
+          ]),
+        ]),
+      ])
     );
 
     if (window.veltron?.isDesktop && window.veltron?.atualizarChave) {
