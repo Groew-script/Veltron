@@ -1,6 +1,6 @@
 # Veltron
 
-> **Versão Beta (v2.0.0-beta)** — Assistente de segurança, engenharia e estudo estilo bancada de trabalho, com versão **Desktop (Electron)** e versão **Web local de estudo**.
+> **Versão v2.1.0** — Assistente de segurança, engenharia e estudo estilo bancada de trabalho, com versão **Desktop (Electron)** e versão **Web local de estudo**.
 
 ---
 
@@ -19,10 +19,12 @@
 
 ## 1. Para utilizadores finais (Desktop)
 
-1. Aceda à secção **Releases** do repositório no GitHub e descarregue o instalador `Veltron Setup.exe` (ou o executável portable).
+1. Aceda à secção **Releases** do repositório no GitHub e descarregue o instalador `Veltron Setup 2.1.0.exe` (ou o executável portable `Veltron 2.1.0.exe`).
 2. Instale e abra o **Veltron**.
-3. Na primeira execução, insira a sua chave da API do Google Gemini (`GEMINI_API_KEY`) quando solicitada — ela é cifrada com o cofre do sistema operativo (`safeStorage`) e guardada localmente em `userData/chave.bin` (pode atualizá-la ou removê-la a qualquer momento em **Configurações**).
-4. Atalho global no Windows: `Alt+Space` para mostrar/ocultar a janela; fechar no `X` minimiza para a bandeja do sistema (tray).
+3. Na primeira execução, insira a sua chave da API do Google Gemini (`GEMINI_API_KEY`) no ecrã guiado com ilustração — ela é cifrada com o cofre do sistema operativo (`safeStorage` / DPAPI) e guardada localmente em `userData/chave.bin` (pode atualizá-la ou removê-la a qualquer momento em **Configurações**).
+4. Use a secção **Projetos** na sidebar para criar uma nova pasta no computador ou importar uma pasta existente.
+5. Quando houver uma nova release no GitHub, aparecerá o botão **`Atualizar · vX.Y.Z`** na titlebar (e também pode verificar manualmente em **Configurações → Atualizações**).
+6. Atalho global no Windows: `Alt+Space` para mostrar/ocultar a janela; fechar no `X` minimiza para a bandeja do sistema (tray).
 
 ---
 
@@ -55,6 +57,12 @@
 - **Operador** (apenas Desktop): investigação em fases, escopo selado no servidor, allowlist de binários via `execFile`, proteção SSRF em `ler_url`, registo de evidências com hash SHA-256 no rail lateral (com exportação de relatório em `.md`) e estado persistido pelo código em `userData/investigacoes/<id>.json`.
 - **Perícia / Perfil Sistema Windows** (apenas Desktop, mediante token de sessão): scripts PowerShell fixos em `scripts/sistema/` com saída JSON (`disco`, `processos`, `arranque`, `tarefas`, `servicos`, `dispositivos`) e limpeza com `-DryRun` obrigatório + confirmação explícita (`limpar_temp`, `caches_navegador`, `lixeira`).
 
+### Interface e novidades (v2.1.0)
+- **Ecrã inicial limpo** (Web e Desktop): monograma `V` e saudação sobre o composer flutuante com barra de contexto real (`Local · conversa`, `Local · operador` ou `Projeto · <nome>`).
+- **Sidebar estilo bancada** (Web e Desktop): `+ Nova conversa`, **Lembretes**, **Anotações**, **Auditoria** (Desktop), **Projetos** (Desktop — criar/importar/remover pastas reais), **Conversas** (com menu `⋯` e confirmação estilizada para eliminar) e **Configurações** no rodapé.
+- **Pop-up de Configurações redesenhado**: cards agrupados para **Aparência** (tema escuro/claro, tamanho do texto), **Escrita** (switch `Enviar com Enter`), **Modo de operação** (Desktop), **Chave da API Gemini** (Desktop — badge de estado, ilustração e mostrar/ocultar), **Atualizações** (Desktop) e **Dados deste navegador**.
+- **Casca Desktop**: titlebar integrada (`titleBarOverlay`) com seletor de modos, persistência de tema sem flash no arranque (`userData/veltron.json`) e ecrã inicial de chave da API com ilustração e botão mostrar/ocultar.
+
 ---
 
 ## 3. Build próprio (gerar `.exe`)
@@ -65,7 +73,7 @@ npm run dist
 
 Os pacotes (`NSIS` e `portable`) são gerados na pasta `dist/`. O ficheiro `.env` é excluído automaticamente do empacotamento.
 
-> **Aviso sobre Windows SmartScreen:** Enquanto o executável não for assinado com um certificado de assinatura de código (Code Signing), o Windows SmartScreen exibirá um aviso de editor desconhecido na primeira execução. Por esse mesmo motivo, a atualização automática (`electron-updater` — Fase 8) permanece adiada e **não está instalada** até existir certificado de assinatura.
+> **Aviso sobre Windows SmartScreen e atualizações:** Enquanto o executável não for assinado com um certificado de assinatura de código (Code Signing), o Windows SmartScreen exibirá um aviso de editor desconhecido na primeira execução. A verificação de novas versões é feita via GitHub Releases (`Groew-script/Veltron`) — quando há uma versão mais recente, o botão **`Atualizar · vX.Y.Z`** aparece na titlebar e abre a página oficial da release.
 
 ### Voz Offline (Desktop — Fase 7)
 O módulo [src/voz.js](src/voz.js) suporta voz 100% offline no Desktop (sem enviar áudio para a nuvem) quando os binários e modelos (~200 MB) são colocados em `userData/voz/` ou `voz/`:
