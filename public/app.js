@@ -53,13 +53,18 @@ let modosDisponiveis = { operador: Boolean(window.veltron?.isDesktop) };
 
 function atualizarContextoComposer() {
   if (!composerContexto) return;
+  const sufixoOperador = modoAtual === "operador"
+    ? (periciaAutorizada ? "operador + perícia" : "operador")
+    : "conversa";
   if (projetoAtivo) {
-    composerContexto.textContent = `Projeto · ${projetoAtivo.nome}${modoAtual === "operador" ? " · operador" : ""}`;
+    composerContexto.textContent = `Projeto · ${projetoAtivo.nome} · ${sufixoOperador}`;
     return;
   }
   if (modoAtual === "operador") {
     const escopo = obterEscopoLista();
-    composerContexto.textContent = escopo.length ? `Escopo · ${escopo.join(", ")}` : "Local · operador";
+    composerContexto.textContent = escopo.length
+      ? `Escopo · ${escopo.join(", ")} · ${sufixoOperador}`
+      : `Local · ${sufixoOperador}`;
   } else {
     composerContexto.textContent = "Local · conversa";
   }
@@ -67,7 +72,11 @@ function atualizarContextoComposer() {
 
 function definirModo(novoModo) {
   if (novoModo === "operador" && !modosDisponiveis.operador) return;
+  const anterior = modoAtual;
   modoAtual = novoModo === "operador" ? "operador" : "assistente";
+  if (modoAtual === "operador" && anterior !== "operador" && window.veltron?.isDesktop) {
+    periciaAutorizada = true;
+  }
   sincronizarUIModo();
 }
 
@@ -290,8 +299,7 @@ titlebarModoBtn?.addEventListener("click", (e) => {
 titlebarModoMenu?.querySelectorAll("button[data-titlebar-modo]").forEach((btn) => {
   btn.addEventListener("click", () => {
     if (btn.disabled) return;
-    modoAtual = btn.dataset.titlebarModo === "operador" ? "operador" : "assistente";
-    sincronizarUIModo();
+    definirModo(btn.dataset.titlebarModo);
     fecharMenuModoTitlebar();
   });
 });
@@ -631,7 +639,6 @@ function adicionarToolCard({ nome, args, resultado }, referencia) {
     listaDeMensagens.appendChild(wrap);
   }
   listaDeMensagens.scrollTop = listaDeMensagens.scrollHeight;
-  achadosSessao.push(dados);
   if (evidenceRailLista) {
     evidenceRailLista.appendChild(card.cloneNode(true));
     if (evidenceCount) evidenceCount.textContent = String(evidenceRailLista.children.length);
@@ -665,6 +672,8 @@ async function enviarMensagem(textoOpcional) {
         escopo: obterEscopoLista(),
         sessaoId: SESSAO_ID,
         periciaAutorizada: modoAtual === "operador" && periciaAutorizada,
+        projetoCaminho: projetoAtivo?.caminho || "",
+        projetoNome: projetoAtivo?.nome || "",
       }),
     });
     if (!resposta.ok) {
@@ -1173,7 +1182,7 @@ window.Veltron = {
   obterEscopoTexto: () => escopoTexto,
   definirEscopoTexto: (v) => { escopoTexto = String(v || ""); atualizarContextoComposer(); },
   obterPericia: () => periciaAutorizada,
-  definirPericia: (v) => { periciaAutorizada = Boolean(v); },
+  definirPericia: (v) => { periciaAutorizada = Boolean(v); atualizarContextoComposer(); },
   fecharSidebar,
   confirmar: confirmarAcao,
   mostrarAviso,

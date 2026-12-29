@@ -499,6 +499,7 @@
             criarSegmento([["assistente", "Assistente"], ["operador", "Operador"]], modoAtual, (v) => {
               Veltron.definirModo?.(v);
               extraOperador.hidden = v !== "operador";
+              if (Veltron.obterPericia) checkPericia.checked = Boolean(Veltron.obterPericia());
             }),
           ]),
           extraOperador,

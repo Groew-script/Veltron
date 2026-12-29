@@ -4,6 +4,7 @@
 
 require("dotenv").config(); // lê o ficheiro .env e carrega as variáveis
 
+const fs = require("fs");
 const path = require("path");
 const express = require("express");
 const { perguntar, perguntarEmStream, ErroDoAssistente } = require("./src/provider");
@@ -110,14 +111,36 @@ function validarPedidoDeChat(req, res) {
   const periciaAutorizada = CAPACIDADES.pericia && req.body?.periciaAutorizada === true;
   const confirmacaoLimpeza = CAPACIDADES.execucao && req.body?.confirmacaoLimpeza === true;
 
+  let raizLeitura = CAPACIDADES.leituraRaiz;
+  let contextoProjeto = "";
+  if (CAPACIDADES.desktop && typeof req.body?.projetoCaminho === "string") {
+    const caminhoBruto = req.body.projetoCaminho.trim();
+    if (caminhoBruto && path.isAbsolute(caminhoBruto)) {
+      try {
+        const resolvido = path.resolve(caminhoBruto);
+        if (fs.existsSync(resolvido) && fs.statSync(resolvido).isDirectory()) {
+          raizLeitura = resolvido;
+          const nomeProjeto =
+            typeof req.body?.projetoNome === "string" && req.body.projetoNome.trim()
+              ? req.body.projetoNome.trim().slice(0, 64)
+              : path.basename(resolvido);
+          contextoProjeto = `[Contexto do projeto ativo: "${nomeProjeto}" (${resolvido}). Atua também como engenheiro de software sobre esta pasta usando listar_ficheiros e ler_ficheiro com caminhos relativos.]\n\n`;
+        }
+      } catch {
+        // Caminho inacessível: mantém leituraRaiz padrão.
+      }
+    }
+  }
+
   return {
-    mensagem: mensagemFinal,
+    mensagem: contextoProjeto ? `${contextoProjeto}${mensagemFinal}` : mensagemFinal,
     historico,
     modo,
     escopo,
     sessaoId,
     periciaAutorizada,
     confirmacaoLimpeza,
+    raizLeitura,
   };
 }
 
@@ -139,7 +162,7 @@ app.get("/api/info", (req, res) => {
 app.post("/api/chat", async (req, res) => {
   const validado = validarPedidoDeChat(req, res);
   if (!validado) return;
-  const { mensagem, historico, modo, escopo, sessaoId, periciaAutorizada, confirmacaoLimpeza } = validado;
+  const { mensagem, historico, modo, escopo, sessaoId, periciaAutorizada, confirmacaoLimpeza, raizLeitura } = validado;
   const contextoFerramenta = {
     modo,
     escopo,
@@ -148,7 +171,7 @@ app.post("/api/chat", async (req, res) => {
     periciaAutorizada,
     confirmacaoLimpeza,
     capacidades: CAPACIDADES,
-    raizLeitura: CAPACIDADES.leituraRaiz,
+    raizLeitura,
   };
 
   try {
@@ -174,7 +197,7 @@ app.post("/api/chat", async (req, res) => {
 app.post("/api/chat/stream", async (req, res) => {
   const validado = validarPedidoDeChat(req, res);
   if (!validado) return;
-  const { mensagem, historico, modo, escopo, sessaoId, periciaAutorizada, confirmacaoLimpeza } = validado;
+  const { mensagem, historico, modo, escopo, sessaoId, periciaAutorizada, confirmacaoLimpeza, raizLeitura } = validado;
   const contextoFerramenta = {
     modo,
     escopo,
@@ -183,7 +206,7 @@ app.post("/api/chat/stream", async (req, res) => {
     periciaAutorizada,
     confirmacaoLimpeza,
     capacidades: CAPACIDADES,
-    raizLeitura: CAPACIDADES.leituraRaiz,
+    raizLeitura,
   };
 
   res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
