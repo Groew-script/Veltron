@@ -1065,11 +1065,11 @@ button,
   margin-bottom: var(--space-3);
   color: var(--accent);
   font-family: var(--mono);
+  font-size: 56px;
   line-height: 1;
 }
 
 .terminal-marca__v {
-  font-size: 56px;
   font-weight: 600;
 }
 
