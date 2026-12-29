@@ -15,4 +15,9 @@ contextBridge.exposeInMainWorld("veltron", {
   vozEstado: () => ipcRenderer.invoke("veltron:voz-estado"),
   atualizarChave: (chave) => ipcRenderer.invoke("veltron:atualizar-chave", chave),
   removerChave: () => ipcRenderer.invoke("veltron:remover-chave"),
+  chaveEstado: () => ipcRenderer.invoke("veltron:chave-estado"),
+  listarProjetos: () => ipcRenderer.invoke("veltron:projetos-listar"),
+  criarProjeto: (nome) => ipcRenderer.invoke("veltron:projeto-criar", nome),
+  abrirProjeto: () => ipcRenderer.invoke("veltron:projeto-abrir"),
+  removerProjeto: (id) => ipcRenderer.invoke("veltron:projeto-remover", id),
 });

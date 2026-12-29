@@ -12,6 +12,7 @@ const {
   ipcMain,
   session,
   nativeImage,
+  dialog,
 } = require("electron");
 const cofre = require("../src/cofre");
 const { diagnosticarVozOffline } = require("../src/voz");
@@ -25,24 +26,48 @@ function caminhoPreferencias() {
   return path.join(app.getPath("userData"), "veltron.json");
 }
 
-function lerTemaGuardado() {
+function lerPreferencias() {
   try {
     const raw = fs.readFileSync(caminhoPreferencias(), "utf8");
     const dados = JSON.parse(raw);
-    return dados && dados.tema === "claro" ? "claro" : "escuro";
+    return dados && typeof dados === "object" ? dados : {};
   } catch {
-    return "escuro";
+    return {};
   }
 }
 
-function guardarTema(tema) {
+function guardarPreferencias(parcial) {
   try {
     const caminho = caminhoPreferencias();
-    let dados = {};
-    try { dados = JSON.parse(fs.readFileSync(caminho, "utf8")); } catch {}
-    dados.tema = tema === "claro" ? "claro" : "escuro";
+    const dados = { ...lerPreferencias(), ...parcial };
     fs.writeFileSync(caminho, JSON.stringify(dados, null, 2), "utf8");
   } catch {}
+}
+
+function lerTemaGuardado() {
+  return lerPreferencias().tema === "claro" ? "claro" : "escuro";
+}
+
+function guardarTema(tema) {
+  guardarPreferencias({ tema: tema === "claro" ? "claro" : "escuro" });
+}
+
+function lerProjetos() {
+  const lista = lerPreferencias().projetos;
+  if (!Array.isArray(lista)) return [];
+  return lista.filter((p) => p && typeof p.id === "string" && typeof p.nome === "string" && typeof p.caminho === "string");
+}
+
+function guardarProjetos(lista) {
+  guardarPreferencias({ projetos: lista });
+}
+
+function sanitizarNomePasta(nome) {
+  return String(nome || "")
+    .trim()
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, "")
+    .replace(/\.+$/g, "")
+    .slice(0, 64);
 }
 
 let janelaPrincipal = null;
@@ -257,14 +282,82 @@ ipcMain.handle("veltron:remover-chave", () => {
   return { ok };
 });
 
+ipcMain.handle("veltron:chave-estado", () => ({
+  configurada: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim()),
+}));
+
+ipcMain.handle("veltron:projetos-listar", () => lerProjetos());
+
+ipcMain.handle("veltron:projeto-criar", async (_evento, nomeBruto) => {
+  const nome = sanitizarNomePasta(nomeBruto);
+  if (!nome) return { erro: "Indica um nome válido para a pasta do projeto." };
+
+  const res = await dialog.showOpenDialog(janelaPrincipal || undefined, {
+    title: "Escolher onde criar a pasta do projeto",
+    buttonLabel: "Criar aqui",
+    properties: ["openDirectory", "createDirectory"],
+  });
+  if (res.canceled || !res.filePaths?.length) return { cancelado: true };
+
+  const destino = path.join(res.filePaths[0], nome);
+  try {
+    fs.mkdirSync(destino, { recursive: true });
+    const projetos = lerProjetos();
+    const existente = projetos.find((p) => p.caminho.toLowerCase() === destino.toLowerCase());
+    if (existente) return { ok: true, projeto: existente };
+    const projeto = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      nome,
+      caminho: destino,
+      criadoEm: Date.now(),
+    };
+    projetos.unshift(projeto);
+    guardarProjetos(projetos.slice(0, 30));
+    return { ok: true, projeto };
+  } catch (erro) {
+    return { erro: erro.message || "Não foi possível criar a pasta do projeto." };
+  }
+});
+
+ipcMain.handle("veltron:projeto-abrir", async () => {
+  const res = await dialog.showOpenDialog(janelaPrincipal || undefined, {
+    title: "Selecionar pasta de projeto existente",
+    buttonLabel: "Abrir projeto",
+    properties: ["openDirectory"],
+  });
+  if (res.canceled || !res.filePaths?.length) return { cancelado: true };
+
+  const caminho = res.filePaths[0];
+  const nome = path.basename(caminho) || caminho;
+  const projetos = lerProjetos();
+  const existente = projetos.find((p) => p.caminho.toLowerCase() === caminho.toLowerCase());
+  if (existente) return { ok: true, projeto: existente };
+
+  const projeto = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    nome,
+    caminho,
+    criadoEm: Date.now(),
+  };
+  projetos.unshift(projeto);
+  guardarProjetos(projetos.slice(0, 30));
+  return { ok: true, projeto };
+});
+
+ipcMain.handle("veltron:projeto-remover", (_evento, id) => {
+  const projetos = lerProjetos().filter((p) => p.id !== id);
+  guardarProjetos(projetos);
+  return { ok: true, projetos };
+});
+
 function pedirChaveInicial() {
   return new Promise((resolve, reject) => {
     const icone = carregarIcone();
     let concluido = false;
 
     janelaSetup = new BrowserWindow({
-      width: 460,
-      height: 390,
+      width: 480,
+      height: 495,
       resizable: false,
       minimizable: false,
       maximizable: false,
