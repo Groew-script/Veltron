@@ -1,6 +1,7 @@
 // electron/main.js
 // Casca desktop do Veltron: janela, tray, atalho global, hardening e servidor embutido.
 
+const fs = require("fs");
 const path = require("path");
 const {
   app,
@@ -19,6 +20,30 @@ const CORES_TEMA = {
   escuro: { color: "#0A0A0A", symbolColor: "#F5F5F5" },
   claro: { color: "#FFFFFF", symbolColor: "#0A0A0A" },
 };
+
+function caminhoPreferencias() {
+  return path.join(app.getPath("userData"), "veltron.json");
+}
+
+function lerTemaGuardado() {
+  try {
+    const raw = fs.readFileSync(caminhoPreferencias(), "utf8");
+    const dados = JSON.parse(raw);
+    return dados && dados.tema === "claro" ? "claro" : "escuro";
+  } catch {
+    return "escuro";
+  }
+}
+
+function guardarTema(tema) {
+  try {
+    const caminho = caminhoPreferencias();
+    let dados = {};
+    try { dados = JSON.parse(fs.readFileSync(caminho, "utf8")); } catch {}
+    dados.tema = tema === "claro" ? "claro" : "escuro";
+    fs.writeFileSync(caminho, JSON.stringify(dados, null, 2), "utf8");
+  } catch {}
+}
 
 let janelaPrincipal = null;
 let janelaSetup = null;
@@ -105,6 +130,8 @@ function iniciarServidorEmbutido() {
 function criarJanela(porta) {
   const origemLocal = `http://127.0.0.1:${porta}`;
   const icone = carregarIcone();
+  const temaInicial = lerTemaGuardado();
+  const paleta = CORES_TEMA[temaInicial] || CORES_TEMA.escuro;
 
   janelaPrincipal = new BrowserWindow({
     width: 1200,
@@ -114,11 +141,11 @@ function criarJanela(porta) {
     show: false,
     title: "Veltron",
     icon: icone,
-    backgroundColor: CORES_TEMA.escuro.color,
+    backgroundColor: paleta.color,
     titleBarStyle: "hidden",
     titleBarOverlay: {
-      color: CORES_TEMA.escuro.color,
-      symbolColor: CORES_TEMA.escuro.symbolColor,
+      color: paleta.color,
+      symbolColor: paleta.symbolColor,
       height: 40,
     },
     webPreferences: {
@@ -195,9 +222,10 @@ function criarTray() {
 }
 
 ipcMain.on("veltron:tema", (_evento, tema) => {
-  if (!janelaPrincipal || janelaPrincipal.isDestroyed()) return;
   const paleta = CORES_TEMA[tema];
   if (!paleta) return;
+  guardarTema(tema);
+  if (!janelaPrincipal || janelaPrincipal.isDestroyed()) return;
   janelaPrincipal.setBackgroundColor(paleta.color);
   if (typeof janelaPrincipal.setTitleBarOverlay === "function") {
     janelaPrincipal.setTitleBarOverlay({
@@ -236,13 +264,19 @@ function pedirChaveInicial() {
 
     janelaSetup = new BrowserWindow({
       width: 460,
-      height: 310,
+      height: 390,
       resizable: false,
       minimizable: false,
       maximizable: false,
       title: "Veltron — Configuração Inicial",
       icon: icone,
       backgroundColor: CORES_TEMA.escuro.color,
+      titleBarStyle: "hidden",
+      titleBarOverlay: {
+        color: CORES_TEMA.escuro.color,
+        symbolColor: CORES_TEMA.escuro.symbolColor,
+        height: 38,
+      },
       webPreferences: {
         preload: path.join(__dirname, "setup-preload.js"),
         contextIsolation: true,
