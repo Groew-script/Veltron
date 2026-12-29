@@ -13,6 +13,7 @@ const {
   session,
   nativeImage,
   dialog,
+  shell,
 } = require("electron");
 const cofre = require("../src/cofre");
 const { diagnosticarVozOffline } = require("../src/voz");
@@ -348,6 +349,51 @@ ipcMain.handle("veltron:projeto-remover", (_evento, id) => {
   const projetos = lerProjetos().filter((p) => p.id !== id);
   guardarProjetos(projetos);
   return { ok: true, projetos };
+});
+
+const REPO_ATUALIZACOES = "Groew-script/Veltron";
+const PREFIXO_RELEASE_SEGURA = `https://github.com/${REPO_ATUALIZACOES}/`;
+
+function compararVersoes(a, b) {
+  const pa = String(a || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const na = pa[i] || 0;
+    const nb = pb[i] || 0;
+    if (na > nb) return 1;
+    if (na < nb) return -1;
+  }
+  return 0;
+}
+
+ipcMain.handle("veltron:verificar-atualizacao", async () => {
+  const versaoAtual = app.getVersion();
+  try {
+    const res = await fetch(`https://api.github.com/repos/${REPO_ATUALIZACOES}/releases/latest`, {
+      headers: { Accept: "application/vnd.github+json", "User-Agent": `Veltron/${versaoAtual}` },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return { disponivel: false, versaoAtual };
+    const dados = await res.json();
+    const remota = String(dados.tag_name || "").replace(/^v/i, "");
+    const url = typeof dados.html_url === "string" && dados.html_url.startsWith(PREFIXO_RELEASE_SEGURA)
+      ? dados.html_url
+      : `${PREFIXO_RELEASE_SEGURA}releases/latest`;
+    if (remota && compararVersoes(remota, versaoAtual) > 0) {
+      return { disponivel: true, versao: remota, versaoAtual, url };
+    }
+    return { disponivel: false, versaoAtual };
+  } catch {
+    return { disponivel: false, versaoAtual, offline: true };
+  }
+});
+
+ipcMain.handle("veltron:abrir-atualizacao", async (_evento, url) => {
+  const alvo = typeof url === "string" && url.startsWith(PREFIXO_RELEASE_SEGURA)
+    ? url
+    : `${PREFIXO_RELEASE_SEGURA}releases/latest`;
+  await shell.openExternal(alvo);
+  return { ok: true };
 });
 
 function pedirChaveInicial() {

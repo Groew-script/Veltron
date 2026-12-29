@@ -615,6 +615,51 @@
       const secaoPerigo = corpo.querySelector(".config-card--perigo")?.closest(".config-secao");
       if (secaoPerigo) corpo.insertBefore(secaoChave, secaoPerigo);
       else corpo.append(secaoChave);
+
+      if (window.veltron?.verificarAtualizacao) {
+        const versaoTexto = el("small", { texto: "A obter versão..." });
+        window.veltron.versao?.().then((v) => {
+          versaoTexto.textContent = `Versão instalada: v${v || "2.1.0"}`;
+        }).catch(() => { versaoTexto.textContent = "Versão instalada: desconhecida"; });
+
+        const btnCheck = el("button", {
+          classe: "btn-ghost",
+          type: "button",
+          texto: "Verificar atualizações",
+          onclick: async () => {
+            btnCheck.disabled = true;
+            btnCheck.textContent = "A verificar...";
+            try {
+              const res = await window.veltron.verificarAtualizacao();
+              if (res?.disponivel && res.versao) {
+                mostrarAviso(`Nova versão v${res.versao} disponível!`);
+                window.veltron.abrirAtualizacao?.(res.url);
+              } else if (res?.offline) {
+                mostrarAviso("Sem ligação para verificar atualizações.", "erro");
+              } else {
+                mostrarAviso(`Já estás na versão mais recente (v${res?.versaoAtual || "2.1.0"}).`);
+              }
+            } catch {
+              mostrarAviso("Não foi possível verificar atualizações.", "erro");
+            } finally {
+              btnCheck.disabled = false;
+              btnCheck.textContent = "Verificar atualizações";
+            }
+          },
+        });
+
+        const secaoAtualizacoes = el("section", { classe: "config-secao" }, [
+          el("p", { classe: "painel__titulo-secao", texto: "Atualizações (Desktop)" }),
+          el("div", { classe: "config-card" }, [
+            el("div", { classe: "opcao-config" }, [
+              el("span", {}, ["Veltron Desktop", versaoTexto]),
+              btnCheck,
+            ]),
+          ]),
+        ]);
+        if (secaoPerigo) corpo.insertBefore(secaoAtualizacoes, secaoPerigo);
+        else corpo.append(secaoAtualizacoes);
+      }
     }
   }
 

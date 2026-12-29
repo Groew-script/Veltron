@@ -248,6 +248,31 @@ function abrirDialogoProjeto() {
 btnNovoProjeto?.addEventListener("click", abrirDialogoProjeto);
 carregarProjetos();
 
+const btnAtualizar = document.getElementById("btnAtualizar");
+const btnAtualizarTexto = document.getElementById("btnAtualizarTexto");
+let urlAtualizacaoDisponivel = null;
+
+async function verificarAtualizacaoDesktop() {
+  if (!window.veltron?.verificarAtualizacao || !btnAtualizar) return;
+  try {
+    const res = await window.veltron.verificarAtualizacao();
+    if (res?.disponivel && res.versao) {
+      urlAtualizacaoDisponivel = res.url || null;
+      if (btnAtualizarTexto) btnAtualizarTexto.textContent = `Atualizar · v${res.versao}`;
+      btnAtualizar.title = `Nova versão v${res.versao} disponível (atual: v${res.versaoAtual})`;
+      btnAtualizar.hidden = false;
+    }
+  } catch {}
+}
+
+btnAtualizar?.addEventListener("click", () => {
+  window.veltron?.abrirAtualizacao?.(urlAtualizacaoDisponivel);
+});
+
+if (window.veltron?.isDesktop) {
+  verificarAtualizacaoDesktop();
+}
+
 function fecharMenuModoTitlebar() {
   if (!titlebarModoMenu || !titlebarModoBtn) return;
   titlebarModoMenu.hidden = true;

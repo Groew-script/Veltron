@@ -20,4 +20,6 @@ contextBridge.exposeInMainWorld("veltron", {
   criarProjeto: (nome) => ipcRenderer.invoke("veltron:projeto-criar", nome),
   abrirProjeto: () => ipcRenderer.invoke("veltron:projeto-abrir"),
   removerProjeto: (id) => ipcRenderer.invoke("veltron:projeto-remover", id),
+  verificarAtualizacao: () => ipcRenderer.invoke("veltron:verificar-atualizacao"),
+  abrirAtualizacao: (url) => ipcRenderer.invoke("veltron:abrir-atualizacao", url),
 });
