@@ -91,3 +91,15 @@
 {"quando":"2026-12-28T10:23:03.820Z","tipo":"url","url":"https://evil.example/test","bloqueado":true,"motivo":"Alvo \"evil.example\" está fora do escopo autorizado pelo servidor."}
 {"quando":"2026-12-28T10:23:03.825Z","tipo":"sistema","scriptId":"apagar_tudo","bloqueado":true,"motivo":"script_desconhecido"}
 {"quando":"2026-12-28T10:23:03.914Z","tipo":"evidencia","titulo":"TLS 1.0 ativo","fonte":"10.0.0.5:443","severidade":"high","estado":"confirmado","hash":"8d421e397b4f65927a435c4bcf042bb431d6959a1cf0bf4c139e6296195207a1"}
+{"quando":"2026-12-29T20:38:18.145Z","tipo":"evidencia","titulo":"Header CSP ausente","fonte":"https://exemplo.com","severidade":"low","estado":"confirmado","hash":"30123b680103455d6b3f4c73289ddb0d33167b97e9c043796cfa2f3ecfbdcbed","sessao":"teste-inv-1798576698040"}
+{"quando":"2026-12-29T20:38:19.034Z","tipo":"comando","binario":"python3","args":["-c","print(1)"],"bloqueado":true,"motivo":"fora_allowlist"}
+{"quando":"2026-12-29T20:38:19.048Z","tipo":"comando","binario":"whois","args":["fora.com"],"bloqueado":true,"motivo":"Alvo \"fora.com\" está fora do escopo autorizado pelo servidor."}
+{"quando":"2026-12-29T20:38:19.055Z","tipo":"url","url":"https://evil.example/test","bloqueado":true,"motivo":"Alvo \"evil.example\" está fora do escopo autorizado pelo servidor."}
+{"quando":"2026-12-29T20:38:19.065Z","tipo":"sistema","scriptId":"apagar_tudo","bloqueado":true,"motivo":"script_desconhecido"}
+{"quando":"2026-12-29T20:38:19.109Z","tipo":"evidencia","titulo":"TLS 1.0 ativo","fonte":"10.0.0.5:443","severidade":"high","estado":"confirmado","hash":"8d421e397b4f65927a435c4bcf042bb431d6959a1cf0bf4c139e6296195207a1"}
+{"quando":"2026-12-29T21:09:08.092Z","tipo":"evidencia","titulo":"Header CSP ausente","fonte":"https://exemplo.com","severidade":"low","estado":"confirmado","hash":"30123b680103455d6b3f4c73289ddb0d33167b97e9c043796cfa2f3ecfbdcbed","sessao":"teste-inv-1798578547877"}
+{"quando":"2026-12-29T21:09:09.215Z","tipo":"comando","binario":"python3","args":["-c","print(1)"],"bloqueado":true,"motivo":"fora_allowlist"}
+{"quando":"2026-12-29T21:09:09.248Z","tipo":"comando","binario":"whois","args":["fora.com"],"bloqueado":true,"motivo":"Alvo \"fora.com\" está fora do escopo autorizado pelo servidor."}
+{"quando":"2026-12-29T21:09:09.267Z","tipo":"url","url":"https://evil.example/test","bloqueado":true,"motivo":"Alvo \"evil.example\" está fora do escopo autorizado pelo servidor."}
+{"quando":"2026-12-29T21:09:09.276Z","tipo":"sistema","scriptId":"apagar_tudo","bloqueado":true,"motivo":"script_desconhecido"}
+{"quando":"2026-12-29T21:09:09.319Z","tipo":"evidencia","titulo":"TLS 1.0 ativo","fonte":"10.0.0.5:443","severidade":"high","estado":"confirmado","hash":"8d421e397b4f65927a435c4bcf042bb431d6959a1cf0bf4c139e6296195207a1"}
