@@ -308,15 +308,6 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-escopoInput?.addEventListener("input", atualizarContextoComposer);
-
-modoSegmento?.querySelectorAll("button[data-modo]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    modoAtual = btn.dataset.modo === "operador" ? "operador" : "assistente";
-    sincronizarUIModo();
-  });
-});
-
 function obterEscopoLista() {
   if (!escopoTexto || modoAtual !== "operador") return [];
   return escopoTexto
